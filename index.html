@@ -112,7 +112,7 @@ function drawChar(c){
   }else{
     ctx.save();ctx.translate(p.hX||0,R.head[1]+(p.hY||0));ctx.rotate((p.hRot||0)+Math.sin(t/900)*.03);{const bk=(CUR_HT||'').startsWith('S')?CUR_HT+'b_head':'b_head';if(SPV[bk]&&IMG[bk])pic(bk,SPV[bk][0],SPV[bk][1],1.2);else pic('b_head',195,420,1.2);}ctx.restore();
     if(p.item==='flag'){ctx.save();ctx.translate(10,-235);ctx.rotate(.22+Math.sin(t/700)*.03);flagPic(t,1.05);ctx.restore();}
-    else if(p.item){ctx.save();ctx.translate(R.item[0],R.item[1]);itemPic(p.item,t,.55);ctx.restore();}
+    else if(p.item){ctx.save();ctx.translate(R.item[0],R.item[1]+12);itemPic(p.item,t,.85);ctx.restore();}
     arm('L');arm('R');
   }
   ctx.restore();
