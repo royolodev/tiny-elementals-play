@@ -574,7 +574,7 @@ function newGame(){
   pieces=[];let seed=1;const R=army(),B=army();
   // keep the flag in the back row for both sides
   const fix=(arr,back)=>{const fi=arr.indexOf('flag');const want=back+Math.floor(Math.random()*7);[arr[fi],arr[want]]=[arr[want],arr[fi]];};
-  fix(R,7);fix(B,0);
+  fix(R,7);fix(B,7);
   for(let i=0;i<14;i++){pieces.push({team:'r',r:4+Math.floor(i/7),c:i%7,item:R[i],seed:seed++});pieces.push({team:'b',r:1-Math.floor(i/7),c:i%7,item:B[i],seed:seed++});}
   pieces.forEach((p,i)=>{p.ox=p.oy=0;p.fid=null;p.hide=false;p.uid='p'+i;});
   parts=[];battle={idle:true};trapFx=null;banner=null;dim=0;shake=flash=0;lights=[];cam={x:W/2,y:FEET-260,z:1};
@@ -914,7 +914,7 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}
   const p=pieceAt(r,c);
   if(G.sel&&G.moves.some(m=>m.r===r&&m.c===c)){const s=G.sel;G.sel=null;G.moves=[];doMove(s,r,c);return;}
   if(p&&p.team==='r'){const m=legal(p);G.sel=m.length?p:null;G.moves=m;if(m.length)sfx('select');if(!m.length)p.react={t0:T,k:'flinch'};}else{G.sel=null;G.moves=[];}}
-function doMove(p,r,c){sfx('hop');G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
+function doMove(p,r,c){if(p.team==='r')p.moved=1;sfx('hop');G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
   G.anim={p,t0:T,dur:tgt?620:620,att:!!tgt,dr:tgt?dr*.85:dr,dc:tgt?dc*.85:dc,done:()=>{if(!tgt){p.r=r;p.c=c;p.ox=p.oy=0;endTurn();}else clash(p,tgt);}};p._dust=0;}
 function stepAnim(){const a=G.anim;if(!a)return;const u=cl((T-a.t0)/a.dur,0,1);a.p.busy=true;hopPose(a.p,u,a.dr,a.dc);if(a.att&&u>=.5){G.anim=null;a.p.busy=false;a.p.sq=1;a.done();return;}if(u>=1){sfx('land');G.anim=null;a.p.lift=0;a.p.sq=1;a.p.busy=false;if(!(a.dr%1)){a.p.ox=a.p.oy=0;}a.done();}}
 function clash(att,def){
@@ -949,12 +949,31 @@ function beginPlay(pre){G.phase='play';G.started=true;G.turnT=T;const f=Math.ran
 function endTurn(){
   const next=G.turn==='r'?'b':'r';if(!anyMoves(next)){gameOver(G.turn);return;}
   G.turn=next;G.turnT=T;G.busy=false;if(next==='r'&&Math.random()<.08)cpuReply(1);if(next==='b'){G.busy=true;setTimeout(aiMove,700/Math.max(speed,.3));}}
-function aiMove(){if(G.over)return;let best=null,bs=-1e9;
-  for(const p of pieces){if(p.team!=='b'||p.dead)continue;for(const m of legal(p)){const t=pieceAt(m.r,m.c);let s=Math.random()*1.5;
-    if(t){if(t.rev){if(t.item==='flag')s+=100;else if(t.item==='air')s-=40;else if(BEATS[p.item]===t.item)s+=12;else if(BEATS[t.item]===p.item)s-=12;else s+=1;}else s+=3+(t.r===5?1.5:0);}
-    else s+=(m.r>p.r?1.2:m.r<p.r?-.8:0);
-    // don't walk next to a revealed red piece that beats us
-    for(const [dr,dc] of[[1,0],[-1,0],[0,1],[0,-1]]){const n=pieceAt(m.r+dr,m.c+dc);if(n&&n.team==='r'&&n.rev&&BEATS[n.item]===p.item)s-=5;}
+// Computer levels follow the arena: 0 Earth Peak (easy), 1 Water Lagoon, 2 Fire Volcano, 3 Sky Kingdom
+const AI_LVL={garden:0,earth:0,water:1,fire:2,sky:3};
+function aiPool(t){ // what an unknown red piece can still be, from what the computer has seen
+  const n={fire:4,water:4,earth:4,flag:1,air:1};for(const q of pieces)if(q.team==='r'&&(q.rev||q.dead)&&n[q.item]>0)n[q.item]--;
+  const U=pieces.filter(q=>q.team==='r'&&!q.dead&&!q.rev&&!q.moved).length||1,ne=n.fire+n.water+n.earth||1;
+  const pf=t&&t.moved?0:n.flag/U,pa=t&&t.moved?0:n.air/U,rest=1-pf-pa;
+  return{flag:pf,air:pa,fire:rest*n.fire/ne,water:rest*n.water/ne,earth:rest*n.earth/ne};}
+function aiMove(){if(G.over)return;let best=null,bs=-1e9;const L=G.aiLvl||0,RND=[1.5,1,.6,.35][L];
+  const myFlag=pieces.find(q=>q.team==='b'&&!q.dead&&q.item==='flag');
+  const near=(a,b,d)=>b&&Math.abs(a.r-b.r)+Math.abs(a.c-b.c)<=d;
+  const danger=myFlag&&pieces.some(q=>q.team==='r'&&!q.dead&&near(q,myFlag,2));
+  for(const p of pieces){if(p.team!=='b'||p.dead)continue;for(const m of legal(p)){const t=pieceAt(m.r,m.c);let s=Math.random()*RND;
+    if(t){if(t.rev){if(t.item==='flag')s+=100;else if(t.item==='air')s-=40;else if(BEATS[p.item]===t.item)s+=12;else if(BEATS[t.item]===p.item)s-=12;else s+=1;}
+      else if(L===0)s+=3+(t.r===5?1.5:0);
+      else{const P=aiPool(t);s+=3+14*P[BEATS[p.item]]-14*(P[Object.keys(BEATS).find(k=>BEATS[k]===p.item)]||0)+45*P.flag-20*P.air+P[p.item];}
+      if(L>=2&&myFlag&&near(t,myFlag,1))s+=7;}
+    else{s+=(m.r>p.r?1.2:m.r<p.r?-.8:0);if(L>=2&&danger&&near(m,myFlag,1)&&!near(p,myFlag,1))s+=2.5;
+      if(L>=2){const D=(a,b)=>Math.abs(a.r-b.r)+Math.abs(a.c-b.c);let un=0;
+        for(const q of pieces){if(q.team!=='r'||q.dead)continue;const g=D(p,q)-D(m,q);
+          if(q.rev){if(BEATS[p.item]===q.item)s+=2.2*g;else if(BEATS[q.item]===p.item)s-=2.2*g;}else if(!q.moved)un++;}
+        if(un<=4)for(const q of pieces)if(q.team==='r'&&!q.dead&&!q.rev&&!q.moved)s+=(L>=3?1.2:.7)*(D(p,q)-D(m,q))/un;}}
+    for(const [dr,dc] of[[1,0],[-1,0],[0,1],[0,-1]]){const n=pieceAt(m.r+dr,m.c+dc);if(!n||n.team!=='r'||n===t)continue;
+      if(n.rev&&BEATS[n.item]===p.item)s-=5;
+      else if(L>=3&&!n.rev){const P=aiPool(n);s-=4*((P[Object.keys(BEATS).find(k=>BEATS[k]===p.item)]||0)-P[BEATS[p.item]]);}}
+    if(L>=1)for(const [dr,dc] of[[1,0],[-1,0],[0,1],[0,-1]]){const n=pieceAt(p.r+dr,p.c+dc);if(n&&n.team==='r'&&n.rev&&BEATS[n.item]===p.item&&n!==t)s+=4;}
     if(s>bs){bs=s;best={p,m};}}}
   if(!best){gameOver('r');return;}G.turn='b';doMove(best.p,best.m.r,best.m.c);}
 function gameOver(team){pokiEv('gameplayStop');sfx(team==='r'?'victory':'defeat');if(Math.random()<.6)setTimeout(()=>{const sc=G.oppSkin==='sorc'?16:0;sendEmote('b',team==='r'?(Math.random()<.5?'Well played!':sc+1):(Math.random()<.5?'Good game!':sc));},500);settleMatch(team==='r');G.paid=team==='r'?(STAKE&&STAKE.online?STAKE.prize:CPU_REWARD):0;G.over=team;G.overT=T+900;G.conf=[];G.landed=0;G.busy=true;banner={t:team==='r'?'You win!':'You lose',t0:T};
@@ -1623,7 +1642,10 @@ function drawAv(k,r,blue,skin){ctx.save();ctx.beginPath();ctx.arc(0,0,r,0,7);ctx
 function drawNewEmo(){const n=HOME.newEmo;if(!n)return;const a=T-n.t0;if(a<0)return;if(a>2600){HOME.newEmo=null;return;}const f=Math.min(1,a/200,(2600-a)/300);ctx.save();ctx.globalAlpha=f;ctx.fillStyle='rgba(20,6,40,.75)';ctx.fillRect(0,-OY,W,H2);
   ctx.translate(W/2,H/2-20);ctx.rotate(T/2500);for(let i=0;i<12;i++){ctx.rotate(Math.PI/6);ctx.fillStyle='rgba(255,220,120,.18)';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-40,-380);ctx.lineTo(40,-380);ctx.closePath();ctx.fill();}ctx.restore();
   ctx.save();ctx.globalAlpha=f;outlined('NEW EMOTE!',W/2,H/2-200,'46px "Lilita One",Arial','#ffe066','#3a1450',9);const k=ease.back(Math.min(1,a/420));ctx.translate(W/2,H/2-20);ctx.scale(k,k);emCard(n.k,0,0,300);ctx.restore();}
-function startMatch(name,arena,online){pokiEv('gameplayStart');THEME=(arena&&arena.theme)||'garden';STAKE=online?{entry:arena.entry,prize:arena.prize,online:1,el:arena.el}:{cpu:1,el:arena&&arena.el};SCENE='game';newGame();G.oppName=name;G.oppSkin=Math.random()<.5?'sorc':'wiz';G.oppAv='opp';}
+function startMatch(name,arena,online){pokiEv('gameplayStart');THEME=(arena&&arena.theme)||'garden';STAKE=online?{entry:arena.entry,prize:arena.prize,online:1,el:arena.el}:{cpu:1,el:arena&&arena.el};SCENE='game';newGame();G.aiLvl=online?2:(AI_LVL[THEME]??0);aiSetup(G.aiLvl);G.oppName=name;G.oppSkin=Math.random()<.5?'sorc':'wiz';G.oppAv='opp';}
+function aiSetup(L){if(L<2)return;const f=pieces.find(q=>q.team==='b'&&q.item==='flag');const tr=pieces.find(q=>q.team==='b'&&q.item==='air');const fr=pieces.find(q=>q.team==='b'&&q.r===f.r+1&&q.c===f.c);
+  if(L>=3&&Math.random()<.35){const side=pieces.find(q=>q.team==='b'&&q.r===f.r&&Math.abs(q.c-f.c)===1);if(side&&side!==tr){[side.item,tr.item]=[tr.item,side.item];return;}}
+  if(fr&&fr!==tr)[fr.item,tr.item]=[tr.item,fr.item];}
 function settleMatch(win){quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(pieces.filter(p=>p.team==='r'&&!p.dead&&p.item!=='flag'&&p.item!=='air').length>=10)quest('clean');}SAVE.games++;
   SAVE.cw=Math.min(6,(SAVE.cw||0)+(win?2:1));if(win)SAVE.wins++;SAVE.stk=win?(SAVE.stk||0)+1:0;SAVE.bstk=Math.max(SAVE.bstk||0,SAVE.stk);SAVE.xp+=win?(STAKE&&STAKE.online?40:20):(STAKE&&STAKE.online?15:8);
   if(STAKE&&STAKE.online){SAVE.onl++;if(win){SAVE.onw++;quest('online');SAVE.coins+=STAKE.prize;SAVE.tr+=30;}else SAVE.tr=Math.max(0,SAVE.tr-15);SAVE.best=Math.max(SAVE.best,SAVE.tr);}
