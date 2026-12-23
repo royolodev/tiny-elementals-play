@@ -41,7 +41,13 @@ let dpr=1,H2=900,OY=0,OX=0,VW=720,BTNS=false;function fit(){const box=cv.parentE
 fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
 const IMG={},SS={};const keys=Object.keys(SRC).filter(k=>!k.startsWith('_s_'));let left=keys.length;
 for(const k in SRC)if(k.startsWith('_s_'))SS[k.slice(3)]=SRC[k];
-const NIMG=keys.length,loadP=()=>{const b=document.getElementById('loadbar');if(b)b.style.width=Math.round(100*(1-left/NIMG))+'%';};for(const k of keys){const i=new Image();i.onload=i.onerror=()=>{loadP();if(--left===0)start()};i.src=IMG_BASE+SRC[k];IMG[k]=i;}
+// progressive loading: the home screen and pieces first, battle/emote/board art in the background
+const LATE=/^(eb\d|ep\d|e_|bt_|v_|bg_|j_|[A-Z]+_j_|sh_|[A-Z]+_sh_|f_|[A-Z]+_f_)/;
+const early=keys.filter(k=>!LATE.test(k)),late=keys.filter(k=>LATE.test(k));left=early.length;
+const NIMG=early.length,loadP=()=>{const b=document.getElementById('loadbar');if(b)b.style.width=Math.round(100*(1-left/NIMG))+'%';};
+for(const k of keys){IMG[k]=new Image();}
+for(const k of early){const i=IMG[k];i.onload=i.onerror=()=>{loadP();if(--left===0){start();loadLate();}};i.src=IMG_BASE+SRC[k];}
+let lateLeft=late.length;function loadLate(){for(const k of late){const i=IMG[k];i.onload=i.onerror=()=>{lateLeft--;};i.src=IMG_BASE+SRC[k];}}
 const OW=k=>IMG[k].width/(SS[k]||1),OH=k=>IMG[k].height/(SS[k]||1);
 const HOFF={h_blink:[1,2],h_shout:[0,-1],h_hurt:[1,0],h_dizzy:[-7,-18],h_scared:[0,0],h_calm:[0,0],sh_blink:[0,0],sh_shout:[0,0],sh_hurt:[-1,-1],sh_dizzy:[4,-60],sh_scared:[0,-1],sh_calm:[0,0],sh_wet:[16,-3],h_wet:[14,35],sh_laugh:[14,4],h_laugh:[10,22],sh_smug:[19,-1],h_smug:[10,22],sh_stun:[12,-44],h_stun:[30,18]};
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
