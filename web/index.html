@@ -982,7 +982,7 @@ G.pickNow=()=>{if(G.picked)return;if(ONL.on){if(!G.pickR)G.pickR=['fire','water'
 const CHOOSE_MS=6000;
 G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new elements
   const red=G.W.team==='r'?G.W:G.L,blue=red===G.W?G.L:G.W;red.item=G.pickR;blue.item=G.pickB;{const tp=SAVE.tp=SAVE.tp||{},k=G.pickR,o=tp[k]||[0,0];o[0]++;if(BEATS[k]===G.pickB)o[1]++;tp[k]=o;}
-  let W_,L_,coin=false;if(G.forceCoin){coin=true;W_=G.forceCoin===red.team?red:blue;L_=W_===red?blue:red;G.forceCoin=null;}else if(G.pickR===G.pickB){G.tieN=(G.tieN||1)+1;if(G.tieN>=4){coin=true;W_=Math.random()<.5?red:blue;L_=W_===red?blue:red;L_.item=Object.keys(BEATS).find(k=>BEATS[W_.item]===k);}else{W_=G.W;L_=G.L;}}else if(BEATS[G.pickR]===G.pickB){W_=red;L_=blue;}else{W_=blue;L_=red;}
+  let W_,L_,coin=false;if(G.forceCoin){coin=true;W_=G.forceCoin===red.team?red:blue;L_=W_===red?blue:red;G.forceCoin=null;}else if(G.pickR===G.pickB){G.tieN=(G.tieN||1)+1;if(G.tieN>=4&&!ONL.on){coin=true;W_=Math.random()<.5?red:blue;L_=W_===red?blue:red;L_.item=Object.keys(BEATS).find(k=>BEATS[W_.item]===k);}else{W_=G.W;L_=G.L;}}else if(BEATS[G.pickR]===G.pickB){W_=red;L_=blue;}else{W_=blue;L_=red;}
   if(W_!==G.W){const t=b.r.team;b.r.team=b.e.team;b.e.team=t;}MIR=W_.team==='b';
   G.W=W_;G.L=L_;G.wTeam=W_.team;G.lTeam=L_.team;W_.id='hero';L_.id='enemy';
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
@@ -1548,7 +1548,7 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
   bySid(id){return pieces.find(p=>p.sid===id&&!p.dead);},
   async rpc(fn,args){const {data,error}=await AUTH.sb.rpc(fn,args);if(error)throw error;return data;},
   async queue(arena){
-    try{await AUTH.lib();if(!AUTH.user){const {data,error}=await AUTH.sb.auth.signInAnonymously();if(error)throw error;AUTH.setUser(data.user);}try{await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20)}).eq('user_id',AUTH.user.id);}catch(e){}
+    try{await AUTH.lib();if(!AUTH.user){const {data,error}=await AUTH.sb.auth.signInAnonymously();if(error)throw error;AUTH.setUser(data.user);}try{await this.rpc('ensure_profile',{});await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20)}).eq('user_id',AUTH.user.id);}catch(e){}
       this.reset();this.arena=arena;const id=await this.rpc('find_match',{arena_name:arena.theme,entry_coins:arena.entry});this.m=id;this.listen();await this.fetch();return true;}
     catch(e){toast('Could not reach the server, try again');this.reset();return false;}},
   reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false});},
@@ -1578,7 +1578,7 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
   idle(){return !G.anim&&battle.idle&&!G.zap&&!G.coin&&!G.over;},
   tick(){if(!this.on||G.phase!=='play')return;
     // a tie is being decided: the server's answer gives both picks
-    if(this.inTie&&this.sentPick&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
+    if(this.inTie&&battle.choose!=null&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
         if(ev.kind==='tie'){G.pickR=G.pickB=ev.item;}else{const mine=a&&a.team==='r'?ev.att_item:ev.def_item,theirs=a&&a.team==='r'?ev.def_item:ev.att_item;G.pickR=mine;G.pickB=theirs;
           if(ev.coin){const w=this.bySid(ev.winner);G.forceCoin=w?w.team:null;}}
         this.sentPick=false;G.picked=true;G.waitT=T;if(ev.kind!=='tie')this.inTie=false;return;}}
@@ -1590,6 +1590,7 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
         if(d.team==='b')d.item=ev.kind==='trap'?'air':ev.kind==='flag'?'flag':ev.kind==='tie'?ev.item:ev.def_item;
         if(ev.kind==='tie'){this.inTie=true;this.sentPick=false;}doMove(mover,d.r,d.c,1);}
       this.turnAt=Date.now();return;}
+    if(!this.q.length&&this.idle()&&this.last&&this.last.status==='play'){const st=this.lt(this.last.turn);this.inTie=false;if(G.turn!==st){G.turn=st;G.turnT=T;G.busy=false;this.turnAt=Date.now();}}
     // the opponent stopped playing: claim the win after the server's 45 s clock
     if(G.turn==='b'&&this.idle()&&!this.q.length&&Date.now()-this.turnAt>48000&&Date.now()-this.claimAt>5000){this.claimAt=Date.now();this.rpc('claim_timeout',{m:this.m}).then(()=>this.fetch(),()=>{});}}};
 
