@@ -1319,7 +1319,7 @@ function drawPanelInner(P,w){
    const rows=[['Sound','snd'],['Music','mus'],['Vibration','vib']];rows.forEach(([lab,k],i)=>{const ry=-h/2+60+i*76;card(-cw/2,ry,cw,64);outlined(lab,-cw/2+24,ry+41,'24px "Lilita One",Arial','#fff','#1a0640',4,'left');
      const on=!!SAVE[k],tx=cw/2-60,ty2=ry+32;ctx.save();if(hovered({x:tx,y:ty2,w:80,h:44})){ctx.translate(tx,ty2);ctx.scale(1.1,1.1);ctx.translate(-tx,-ty2);}ctx.fillStyle=on?'#3ac01e':'rgba(0,0,0,.4)';ctx.strokeStyle='#fff';ctx.lineWidth=2.5;rrect(tx-34,ty2-17,68,34,17);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(tx+(on?17:-17),ty2,13,0,7);ctx.fill();ctx.restore();btnBox(k,W/2+tx,y+ty2,90,50);});
    const ny2=-h/2+60+3*76;card(-cw/2,ny2,cw,64);outlined('Name',-cw/2+24,ny2+41,'24px "Lilita One",Arial','#fff','#1a0640',4,'left');outlined(SAVE.name,-cw/2+110,ny2+41,'22px "Lilita One",Arial','#ffe066','#1a0640',4,'left');
-   const nb={x:W/2+cw/2-70,y:y+ny2+32,w:110,h:44};btnBox('name',nb.x,nb.y,nb.w,nb.h);const gy=ny2+104,gb={x:W/2,y:y+gy,w:cw,h:56};if(GA){btnBox('google',gb.x,gb.y,gb.w,gb.h);}const ho=GA?86:0;
+   const nb={x:W/2+cw/2-70,y:y+ny2+32,w:110,h:44};btnBox('name',nb.x,nb.y,nb.w,nb.h);const gy=ny2+108,gb={x:W/2,y:y+gy,w:cw,h:64};if(GA){btnBox('google',gb.x,gb.y,gb.w,gb.h);}const ho=GA?86:0;
    const hb={x:W/2-cw/4-6,y:y+ny2+108+ho,w:cw/2-12,h:56};btnBox('how',hb.x,hb.y,hb.w,hb.h);const rb={x:W/2+cw/4+6,y:y+ny2+108+ho,w:cw/2-12,h:56};btnBox('reset',rb.x,rb.y,rb.w,rb.h);
    outlined('Tiny Elementals · v0.6',0,h/2-24,'15px "Lilita One",Arial','#b8a8e8','#1a0640',3);ctx.restore();
    chunky(nb,'EDIT',null,['#c58aff','#8a4cff','#5a22c8','#2a0a60']);if(GA)googleBtn(gb);chunky(hb,'HOW TO PLAY',null,['#5cc0ff','#2a72e8','#1a3ea8','#102a70']);chunky(rb,P.confirm?'SURE?':'RESET',null,['#ff7a7a','#e02a2a','#8a0a0a','#5a0000']);}
@@ -1379,12 +1379,15 @@ function panelTap(x,y){const P=HOME.panel,b=P.box;if(!b)return;if(Math.hypot(x-(
     if(hitB('how')){HOME.panel={type:'how',t0:T};return;}
     if(hitB('reset')){if(!P.confirm){P.confirm=1;return;}try{localStorage.removeItem('te_save');}catch(e){}location.reload();}}}
 
-function googleBtn(b){const u=AUTH.user;ctx.save();const x=b.x-b.w/2,y=b.y-b.h/2;ctx.shadowColor='rgba(0,0,0,.3)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;ctx.fillStyle='#fff';rrect(x,y,b.w,b.h,16);ctx.fill();ctx.shadowColor='transparent';ctx.strokeStyle='#d8d8e8';ctx.lineWidth=2;ctx.stroke();
-  const gx=x+36,gy=b.y,R=13;[['#4285F4',-.25,.25],['#34A853',.25,.75],['#FBBC05',.75,1.05],['#EA4335',1.05,1.75]].forEach(([c,a0,a1])=>{ctx.strokeStyle=c;ctx.lineWidth=6;ctx.beginPath();ctx.arc(gx,gy,R,a0*Math.PI,a1*Math.PI);ctx.stroke();});ctx.fillStyle='#4285F4';ctx.fillRect(gx,gy-3,R+3,6);
-  ctx.fillStyle='#2a2a3a';ctx.font='20px "Lilita One",Arial';ctx.textAlign='left';ctx.textBaseline='middle';
-  if(u){const nm=(u.name||u.email||'').slice(0,22);ctx.fillText(nm,x+64,b.y-9);ctx.fillStyle='#7a7a8a';ctx.font='15px "Lilita One",Arial';ctx.fillText(AUTH.syncing?'Saving…':'Progress saved to cloud · Tap to sign out',x+64,b.y+13);}
-  else{ctx.fillText(AUTH.busy?'Connecting…':'Sign in with Google',x+64,b.y-6);ctx.fillStyle='#7a7a8a';ctx.font='14px "Lilita One",Arial';ctx.fillText('Keep your progress on every device',x+64,b.y+14);}
-  ctx.restore();}
+function googleBtn(b){const u=AUTH.user;const x=b.x-b.w/2,y=b.y-b.h/2;card(x,y,b.w,b.h,!!u);
+  ctx.save();const gx=x+38,gy=b.y;ctx.fillStyle='#fff';ctx.strokeStyle='#1a0640';ctx.lineWidth=3;ctx.beginPath();ctx.arc(gx,gy,21,0,7);ctx.fill();ctx.stroke();
+  const R=10;[['#4285F4',-.25,.25],['#34A853',.25,.75],['#FBBC05',.75,1.05],['#EA4335',1.05,1.75]].forEach(([c,a0,a1])=>{ctx.strokeStyle=c;ctx.lineWidth=4.5;ctx.beginPath();ctx.arc(gx,gy,R,a0*Math.PI,a1*Math.PI);ctx.stroke();});ctx.fillStyle='#4285F4';ctx.fillRect(gx,gy-2.3,R+2.5,4.6);ctx.restore();
+  const tx=x+72,bw=118,bb={x:x+b.w-bw/2-10,y:b.y,w:bw,h:40};
+  if(u){const nm=(u.name||u.email||'Player');const short=nm.length>16?nm.slice(0,15)+'…':nm;
+    outlined(short,tx,b.y-3,'21px "Lilita One",Arial','#ffe066','#1a0640',4,'left');outlined(AUTH.syncing?'Saving…':'✓ Cloud save on',tx,b.y+19,'15px "Lilita One",Arial','#9dffb0','#1a0640',3,'left');
+    chunky(bb,'SIGN OUT',null,['#ff9a9a','#e04a4a','#9a1a1a','#5a0000'],.9);}
+  else{outlined(AUTH.busy?'Connecting…':'Google',tx,b.y-3,'22px "Lilita One",Arial','#fff','#1a0640',4,'left');outlined('Save progress on every device',tx,b.y+19,'14px "Lilita One",Arial','#d8c8ff','#1a0640',3,'left');
+    chunky(bb,'SIGN IN',null,['#7aff7a','#2ac02a','#0a7a1a','#044a10'],.9);}}
 // ---- Google sign-in + cloud save (Supabase). Off on Poki (no external accounts allowed there).
 const AUTH={user:null,busy:false,syncing:false,sb:null,tm:0,
   cfg(){return TE.supabaseUrl&&TE.supabaseKey;},
@@ -1653,7 +1656,7 @@ function settleMatch(win){quest('play');if(win){quest('win');if(STAKE&&STAKE.el)
 const CPU_REWARD=15;
 function goHome(skipInter){if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';G.over=null;battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={HB,SAVE,HOME,spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={HB,SAVE,HOME,AUTH,spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
