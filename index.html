@@ -139,11 +139,11 @@ function exprTrack(c){if(c.expr!==c._ecur){c._eprev=c._ecur||c.expr;c._ecur=c.ex
 function drawSide(p,R,team,t,burnt){const FIL=p.wet?'brightness(.85) saturate(.75) hue-rotate(-12deg)':'brightness(.6) sepia(.4)';
   const drop=legDrop(p);p._drop=drop;
   const torso=()=>{ctx.translate(p.hipX||0,-130+(p.hipY||0)+drop);ctx.rotate(p.tRot||0);ctx.scale(p.tSx||1,(p.tSy||1)*(1+Math.sin(t/430)*.012));};
-  const arm=(s)=>{const A=R.arm[s],u=p['u'+s]||0,e=p['e'+s]??-.25,d=s==='F'?'_d':'',fa=p['fist'+s]?LIMB.fist:LIMB.farm;ctx.save();torso();ctx.translate(A[0],A[1]);ctx.rotate(u);
+  const arm=(s)=>{const A=R.arm[s],u=p['u'+s]||0,e=p['e'+s]??-.25,d=s==='F'?'_d':'',fst=p['fist'+s]||(s==='N'&&p.item==='flag'),fa=fst?LIMB.fist:LIMB.farm;ctx.save();torso();ctx.translate(A[0],A[1]);ctx.rotate(u);
     thick(()=>pic(team+'j_uarm'+d,LIMB.uarm.piv[0],LIMB.uarm.piv[1],LIMB.uarm.sc));
     ctx.translate((LIMB.uarm.end[0]-LIMB.uarm.piv[0])*LIMB.uarm.sc,(LIMB.uarm.end[1]-LIMB.uarm.piv[1])*LIMB.uarm.sc);ctx.rotate(e);
     if(s==='N'&&p.item&&!p.toss){ctx.save();ctx.translate((fa.hand[0]-fa.piv[0])*fa.sc,(fa.hand[1]-fa.piv[1])*fa.sc);ctx.rotate(-u-e-(p.tRot||0));ctx.translate(0,p.item==='fire'?-30:-62);if(burnt)ctx.filter='none';itemPic(p.item,t,.62*(p.pop??1));if(burnt)ctx.filter=FIL;ctx.restore();}
-    thick(()=>pic(team+(p['fist'+s]?'j_fist':'j_farm')+d,fa.piv[0],fa.piv[1],fa.sc));
+    thick(()=>pic(team+(fst?'j_fist':'j_farm')+d,fa.piv[0],fa.piv[1],fa.sc));
     ctx.restore();};
   const leg=(s)=>{const H=R.hip[s],d=s==='F'?'_d':'';ctx.save();ctx.translate(H[0]+(p.hipX||0)*.3,H[1]+drop+(p.hipY||0)*.5);ctx.rotate(p['t'+s]||0);
     thick(()=>pic('j_thigh'+d,LIMB.thigh.piv[0],LIMB.thigh.piv[1],LIMB.thigh.sc));ctx.translate(0,TH);ctx.rotate(p['k'+s]||0);ctx.save();ctx.scale(1.25,1.12);pic('j_shin'+d,LIMB.shin.piv[0],LIMB.shin.piv[1],LIMB.shin.sc);ctx.restore();ctx.restore();};
@@ -964,6 +964,7 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}
   if(G.sel&&G.moves.some(m=>m.r===r&&m.c===c)){const s=G.sel;G.sel=null;G.moves=[];doMove(s,r,c);return;}
   if(p&&p.team==='r'){const m=legal(p);G.sel=m.length?p:null;G.moves=m;if(m.length)sfx('select');if(!m.length)p.react={t0:T,k:'flinch'};}else{G.sel=null;G.moves=[];}}
 function doMove(p,r,c,fromServer){if(ONL.on&&!fromServer){ONL.send(p,r,c);return;}if(p.team==='r')p.moved=1;sfx('hop');G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
+  for(const q of pieces)if(q!==p&&q.team===p.team&&q.bn){q.bn=0;q.pr=q.pc=null;}
   const zap=!tgt&&isDanger(p,r,c);if(zap){p.bn=0;p.pr=p.pc=null;G.quiet=0;}else if(!tgt){p.bn=(r===p.pr&&c===p.pc)?(p.bn||0)+1:1;p.pr=p.r;p.pc=p.c;G.quiet=(G.quiet||0)+1;}else{p.bn=0;p.pr=p.pc=null;G.quiet=0;}
   G.anim={p,t0:T,dur:tgt?620:620,att:!!tgt,dr:tgt?dr*.85:dr,dc:tgt?dc*.85:dc,done:()=>{if(!tgt){p.r=r;p.c=c;p.ox=p.oy=0;if(zap)startZap(p);else endTurn();}else clash(p,tgt);}};p._dust=0;}
 function stepAnim(){const a=G.anim;if(!a)return;const u=cl((T-a.t0)/a.dur,0,1);a.p.busy=true;hopPose(a.p,u,a.dr,a.dc);if(a.att&&u>=.5){G.anim=null;a.p.busy=false;a.p.sq=1;a.done();return;}if(u>=1){sfx('land');G.anim=null;a.p.lift=0;a.p.sq=1;a.p.busy=false;if(!(a.dr%1)){a.p.ox=a.p.oy=0;}a.done();}}
