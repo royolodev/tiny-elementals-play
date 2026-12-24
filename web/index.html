@@ -365,7 +365,7 @@ function drawPieces(){
   for(const c of list){const tr=trapFx&&trapFx.p===c._p;if(tr)c.item=null;drawChar(c);if(tr&&trapFx.sc>.05)drawTrap(trapFx.x,trapFx.y,trapFx.sc,T);}
 }
 // ---- danger squares: a 4th back-and-forth step is struck by lightning
-function dangerSign(x,y){const sw=Math.sin(T/650)*.035;ctx.save();ctx.translate(x+10,y+16);
+function dangerSign(x,y,tm){const sw=Math.sin(T/650)*.035;ctx.save();ctx.translate(x+10,y+16);
   ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(0,2,15,4.5,0,0,7);ctx.fill();ctx.fillStyle='#6b4a2a';ctx.beginPath();ctx.ellipse(0,0,10,3.5,0,0,7);ctx.fill();
   ctx.rotate(-.2+sw);
   // wooden stake
@@ -375,12 +375,12 @@ function dangerSign(x,y){const sw=Math.sin(T/650)*.035;ctx.save();ctx.translate(
   // sign board nailed to the stake
   ctx.translate(0,-44);ctx.rotate(.06);ctx.fillStyle='rgba(0,0,0,.25)';rrect(-30,-17,62,30,6);ctx.fill();
   const bg=ctx.createLinearGradient(0,-18,0,12);bg.addColorStop(0,'#ff4a3a');bg.addColorStop(1,'#c01818');ctx.fillStyle=bg;ctx.strokeStyle='#fff3e0';ctx.lineWidth=3;rrect(-31,-19,62,30,6);ctx.fill();ctx.stroke();
-  ctx.strokeStyle='#5a0000';ctx.lineWidth=1.5;rrect(-33,-21,66,34,7);ctx.stroke();
+  ctx.strokeStyle=tm==='b'?'#2a6aff':'#ffb000';ctx.lineWidth=3;rrect(-34,-22,68,36,8);ctx.stroke();
   ctx.fillStyle='#ffe066';ctx.strokeStyle='#5a2a00';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-22,-15);ctx.lineTo(-27,-3);ctx.lineTo(-23,-3);ctx.lineTo(-26,7);ctx.lineTo(-17,-7);ctx.lineTo(-21,-7);ctx.lineTo(-17,-15);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#fff';ctx.font='13px "Lilita One",Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#7a0a0a';ctx.strokeText('DANGER',5,-4);ctx.fillText('DANGER',5,-4);
   ctx.fillStyle='#d8d8d8';for(const nx of[-27,27]){ctx.beginPath();ctx.arc(nx,-15,1.6,0,7);ctx.fill();}ctx.restore();}
-function drawDanger(){if(G.phase!=='play'||G.over)return;for(const p of pieces){if(p.team!=='r'||p.dead||!(p.bn>=3)||pieceAt(p.pr,p.pc))continue;const x=BX+p.pc*CELL+CELL/2,y=BY+p.pr*CELL+CELL*.5;
-  ctx.save();ctx.globalAlpha=.18+.1*Math.sin(T/200);ctx.fillStyle='#ff2a2a';ctx.fillRect(BX+p.pc*CELL+2,BY+p.pr*CELL+2,CELL-4,CELL-4);ctx.restore();dangerSign(x,y);}}
+function drawDanger(){if(G.phase!=='play'||G.over)return;for(const p of pieces){if(p.dead||!(p.bn>=3)||pieceAt(p.pr,p.pc))continue;const x=BX+p.pc*CELL+CELL/2,y=BY+p.pr*CELL+CELL*.5;
+  ctx.save();ctx.globalAlpha=.18+.1*Math.sin(T/200);ctx.fillStyle='#ff2a2a';ctx.fillRect(BX+p.pc*CELL+2,BY+p.pr*CELL+2,CELL-4,CELL-4);ctx.restore();dangerSign(x,y,p.team);}}
 function startZap(p){G.zap={p,t0:T,f:cellFeet(p.r,p.c)};G.busy=true;sfx('zap');vibe(150);}
 function boltPath(x0,y0,x1,y1,seed){const pts=[[x0,y0]];let sd=seed;const R=()=>(sd=(sd*9301+49297)%233280)/233280;const n=9;for(let i=1;i<n;i++){const u=i/n;pts.push([x0+(x1-x0)*u+(R()-.5)*46,y0+(y1-y0)*u]);}pts.push([x1,y1]);return pts;}
 function drawZap(){const z=G.zap;if(!z)return;const t=T-z.t0,p=z.p,f=z.f;
@@ -988,7 +988,7 @@ G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new ele
 function finishBattle(){
   const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'){if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
   (G.pops=G.pops||[]).push({team:L_.team,t:T});
-  if(combo.trap){L_.dead=true;L_.hide=true;W_.oy=0;W_.lift=0;trapFx=null;}
+  if(combo.trap){L_.dead=true;L_.hide=true;W_.oy=0;W_.lift=0;trapFx=null;W_.rev=false;W_.seen=1;}
   else{L_.dead=true;L_.hide=true;W_.hide=false;W_.rev=true;W_.r=G.def.r;W_.c=G.def.c;W_.ox=W_.oy=0;W_.lift=0;W_.busy=false;}
   pieces.forEach(p=>{if(p.id==='hero'||p.id==='enemy')p.id=null;});
   pieces=pieces.filter(p=>!p.dead);MIR=false;battle={idle:true};dim=0;lights=[];cam={x:W/2,y:FEET-260,z:1};combo={};if(fw){gameOver(W_.team);return;}endTurn();}
@@ -1002,7 +1002,7 @@ function endTurn(){
 // Computer levels follow the arena: 0 Earth Peak (easy), 1 Water Lagoon, 2 Fire Volcano, 3 Sky Kingdom
 const AI_LVL={garden:0,earth:0,water:1,fire:2,sky:3};
 function aiPool(t){ // what an unknown red piece can still be, from what the computer has seen
-  const n={fire:4,water:4,earth:4,flag:1,air:1};for(const q of pieces)if(q.team==='r'&&(q.rev||q.dead)&&n[q.item]>0)n[q.item]--;
+  const n={fire:4,water:4,earth:4,flag:1,air:1};for(const q of pieces)if(q.team==='r'&&(q.rev||q.dead||(q.seen&&(G.aiLvl||0)>=1))&&n[q.item]>0)n[q.item]--;
   const U=pieces.filter(q=>q.team==='r'&&!q.dead&&!q.rev&&!q.moved).length||1,ne=n.fire+n.water+n.earth||1;
   const pf=t&&t.moved?0:n.flag/U,pa=t&&t.moved?0:n.air/U,rest=1-pf-pa;
   return{flag:pf,air:pa,fire:rest*n.fire/ne,water:rest*n.water/ne,earth:rest*n.earth/ne};}
@@ -1011,7 +1011,7 @@ function aiMove(){if(G.over)return;let best=null,bs=-1e9;const L=G.aiLvl||0,RND=
   const near=(a,b,d)=>b&&Math.abs(a.r-b.r)+Math.abs(a.c-b.c)<=d;
   const danger=myFlag&&pieces.some(q=>q.team==='r'&&!q.dead&&near(q,myFlag,2));
   for(const p of pieces){if(p.team!=='b'||p.dead)continue;for(const m of legal(p)){const t=pieceAt(m.r,m.c);let s=Math.random()*RND;if(isDanger(p,m.r,m.c))s-=200;
-    if(t){if(t.rev){if(t.item==='flag')s+=100;else if(t.item==='air')s-=40;else if(BEATS[p.item]===t.item)s+=12;else if(BEATS[t.item]===p.item)s-=12;else s+=1;}
+    if(t){if(t.rev||(t.seen&&L>=1)){if(t.item==='flag')s+=100;else if(t.item==='air')s-=40;else if(BEATS[p.item]===t.item)s+=12;else if(BEATS[t.item]===p.item)s-=12;else s+=1;}
       else if(L===0)s+=3+(t.r===5?1.5:0);
       else{const P=aiPool(t);s+=3+14*P[BEATS[p.item]]-14*(P[Object.keys(BEATS).find(k=>BEATS[k]===p.item)]||0)+45*P.flag-20*P.air+P[p.item];}
       if(L>=2&&myFlag&&near(t,myFlag,1))s+=7;}
@@ -1066,11 +1066,14 @@ function drawOver(){if(!G.over)return;const win=G.over==='r',t=T-G.overT;if(t<0)
   const wt=win?'r':'b',lt=win?'b':'r';const land=Math.min(1,Math.max(0,(t-350)/450)),jy=(1-ease.out(land))*-420,sq=t>800&&t<1000?1-.18*Math.sin((t-800)/200*Math.PI):1;
   const hop=t>1200?Math.max(0,Math.sin((t-1200)/300))*30:0;
   if(G.over==='d'){if(t>350){const k=Math.min(1,(t-350)/400);ctx.save();ctx.globalAlpha=k;for(const [tm,dx,sd] of[['r',-72,2],['b',72,5]])drawChar({team:tm,view:'front',x:W/2+dx,y:fy+14-Math.max(0,Math.sin((t+dx*9)/260))*6,S:.24,seed:sd,expr:'calm',_ecur:'calm',aL:.25,aR:-.25});ctx.restore();}}
-  else{if(t>350){if(land>=1&&!G.landed){G.landed=1;shake=.6;for(let i=0;i<14;i++)C.push({x:W/2+(Math.random()-.5)*120,y:fy,vx:(Math.random()-.5)*300,vy:-100-Math.random()*200,g:600,c:'#d8cfc0',r:6+Math.random()*6,a:0,va:0,life:700,age:0,dust:1});}
+  else{
+    // loser: stands sadly in the background, smaller and dimmer, head down
+    if(t>450){const k=Math.min(1,(t-450)/500),sig=Math.max(0,Math.sin(t/900))*.04;ctx.save();ctx.globalAlpha=k;try{ctx.filter='grayscale(.45) brightness(.72)';}catch(e){}
+      drawChar({team:lt,view:'front',x:W/2-128,y:fy-6+(1-k)*10,S:.19,seed:5,expr:Math.floor(t/2600)%3===2?'scared':'hurt',_ecur:'hurt',aL:.12,aR:-.12,rot:.04,sy:1-sig,sx:1+sig*.5});
+      ctx.filter='none';ctx.restore();
+      if(t>1400){const dy=((t-1400)%1800)/1800;if(dy<.6){ctx.save();ctx.globalAlpha=k*(1-dy/.6);ctx.fillStyle='#8fd6ff';ctx.beginPath();const sx=W/2-106,sy=fy-92+dy*30;ctx.moveTo(sx,sy-7);ctx.quadraticCurveTo(sx+5,sy,sx,sy+4);ctx.quadraticCurveTo(sx-5,sy,sx,sy-7);ctx.fill();ctx.restore();}}}
+    if(t>350){if(land>=1&&!G.landed){G.landed=1;shake=.6;for(let i=0;i<14;i++)C.push({x:W/2+(Math.random()-.5)*120,y:fy,vx:(Math.random()-.5)*300,vy:-100-Math.random()*200,g:600,c:'#d8cfc0',r:6+Math.random()*6,a:0,va:0,life:700,age:0,dust:1});}
     drawChar({team:wt,view:'side',x:W/2-10,y:fy+14+jy-hop,S:.33,seed:2,expr:'laugh',_ecur:'laugh',item:'flag',pop:1.9,uN:-2.05+Math.sin(t/140)*.3,eN:-.35,uF:-.4-Math.max(0,Math.sin(t/300))*1.6,eF:-.6,kN:.05+hop/120,kF:.05+hop/120,tRot:-.04,sy:sq*(1+hop/500),sx:1/sq});}
-  // loser: knocked flat, dizzy stars circling
-  if(t>500){const lx=W/2-110,ly=fy+30;drawChar({team:lt,view:'front',x:lx,y:ly,S:.22,seed:5,expr:'dizzy',_ecur:'dizzy',rot:-1.45,aL:.9,aR:-.9,burnt:1});
-    for(let i=0;i<3;i++){const a=t/300+i*Math.PI*2/3;ctx.fillStyle='#ffe066';ctx.strokeStyle='#7a5a00';ctx.lineWidth=2;star5(lx-105+Math.cos(a)*30,ly-30+Math.sin(a)*10,9,t/200);ctx.fill();ctx.stroke();}}
   }
   // confetti: little elements
   if(win&&t>800&&C.length<160&&Math.random()<.7){const k=['#ff7a1a','#ffd25a','#3e9cf2','#8fd6ff','#6cbf35','#c8b48a','#fff'];for(let i=0;i<3;i++)C.push({x:wx+Math.random()*ww,y:wy-10,vx:(Math.random()-.5)*60,vy:60+Math.random()*90,g:60,c:k[Math.floor(Math.random()*k.length)],r:4+Math.random()*4,a:Math.random()*6,va:(Math.random()-.5)*8,life:4000,age:0});}
