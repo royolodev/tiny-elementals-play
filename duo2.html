@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>duo test</title>
+<style>body{margin:0;background:#111;color:#eee;font:13px monospace}iframe{width:49vw;height:88vh;border:0}#s{padding:4px}</style></head><body>
+<div id="s">starting…</div><iframe id="a"></iframe><iframe id="b"></iframe><script>document.getElementById("a").src="web/?slot=1&v="+Date.now();document.getElementById("b").src="web/?slot=2&v="+Date.now();</script>
+<script>
+const A={theme:'earth',entry:100,prize:180,el:'earth',isl:'isl_earth',lvl:1};const F=[document.getElementById('a'),document.getElementById('b')];let started=false,log=[];
+function H(i){try{return F[i].contentWindow.__home}catch(e){return null}}
+function bot(h){const G=h.G,O=h.ONL,b=h.battle;if(!O.on)return 'off:'+(O.m?'q':'-');if(G.over)return 'over:'+G.over;
+ if(G.phase!=='play'){if(!O.waitArmy){h.beginPlay('');return 'ready'}return 'waitarmy';}
+ if(b&&b.choose!=null&&!G.picked&&!O.sentPick){G.pickR=['fire','water','earth'][Math.floor(Math.random()*3)];G.pickNow();return 'pick';}
+ if(G.turn==='r'&&!G.busy&&!G.anim&&b.idle&&!G.zap&&!G.coin&&!O.q.length){const own=h.pieces.filter(p=>p.team==='r'&&!p.dead&&h.legal(p).length);if(!own.length)return 'nomove';
+   const p=own[Math.floor(Math.random()*own.length)],m=h.legal(p),mv=m[Math.floor(Math.random()*m.length)];h.doMove(p,mv.r,mv.c);return 'move';}return 'wait';}
+let moves=0;const t0=Date.now();
+setInterval(()=>{const h=[H(0),H(1)];if(!h[0]||!h[1]||!h[0].G||!h[1].G)return;
+ if(!started&&Date.now()-t0>9000){started=true;h.forEach(x=>{x.SAVE.coins=5000;x.HOME.mm={t0:0,real:true,botAt:1e12,arena:A,name:''};x.ONL.queue(A);});return;}
+ if(!started)return;const r=h.map(bot);r.forEach(x=>{if(x==='move')moves++});
+ document.getElementById('s').textContent=`t=${Math.round((Date.now()-t0)/1000)}s moves=${moves} A:${r[0]} team=${h[0].ONL.team} B:${r[1]} team=${h[1].ONL.team} status=${h[0].ONL.last&&h[0].ONL.last.status} winner=${h[0].ONL.last&&h[0].ONL.last.winner}`;},300);
+</script></body></html>
