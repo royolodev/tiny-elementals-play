@@ -365,11 +365,21 @@ function drawPieces(){
   for(const c of list){const tr=trapFx&&trapFx.p===c._p;if(tr)c.item=null;drawChar(c);if(tr&&trapFx.sc>.05)drawTrap(trapFx.x,trapFx.y,trapFx.sc,T);}
 }
 // ---- danger squares: a 4th back-and-forth step is struck by lightning
-function dangerSign(x,y){const bob=Math.sin(T/300)*1.5;ctx.save();ctx.translate(x,y+bob);ctx.scale(1.35,1.35);ctx.fillStyle='#5a3a1a';ctx.fillRect(-2.5,-6,5,26);
-  ctx.rotate(Math.sin(T/700)*.04);ctx.fillStyle='#ff2a2a';ctx.strokeStyle='#5a0000';ctx.lineWidth=2.5;rrect(-27,-26,54,22,5);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#ffe066';ctx.beginPath();ctx.moveTo(-21,-23);ctx.lineTo(-25,-14);ctx.lineTo(-22,-14);ctx.lineTo(-24,-7);ctx.lineTo(-17,-17);ctx.lineTo(-20,-17);ctx.lineTo(-17,-23);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='12px "Lilita One",Arial';ctx.textAlign='center';ctx.fillText('DANGER',4,-10);ctx.restore();}
-function drawDanger(){if(G.phase!=='play'||G.over)return;for(const p of pieces){if(p.dead||!(p.bn>=3)||pieceAt(p.pr,p.pc))continue;const x=BX+p.pc*CELL+CELL/2,y=BY+p.pr*CELL+CELL*.62;
+function dangerSign(x,y){const sw=Math.sin(T/650)*.035;ctx.save();ctx.translate(x+10,y+16);
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(0,2,15,4.5,0,0,7);ctx.fill();ctx.fillStyle='#6b4a2a';ctx.beginPath();ctx.ellipse(0,0,10,3.5,0,0,7);ctx.fill();
+  ctx.rotate(-.2+sw);
+  // wooden stake
+  const pg=ctx.createLinearGradient(-3,0,3,0);pg.addColorStop(0,'#7a5230');pg.addColorStop(.5,'#a8743f');pg.addColorStop(1,'#6a4424');ctx.fillStyle=pg;ctx.strokeStyle='#3a2410';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-3.2,2);ctx.lineTo(-3.2,-44);ctx.lineTo(3.2,-46);ctx.lineTo(3.2,2);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(58,36,16,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(0,-20);ctx.moveTo(-1,-28);ctx.lineTo(-1,-36);ctx.stroke();
+  // sign board nailed to the stake
+  ctx.translate(0,-44);ctx.rotate(.06);ctx.fillStyle='rgba(0,0,0,.25)';rrect(-30,-17,62,30,6);ctx.fill();
+  const bg=ctx.createLinearGradient(0,-18,0,12);bg.addColorStop(0,'#ff4a3a');bg.addColorStop(1,'#c01818');ctx.fillStyle=bg;ctx.strokeStyle='#fff3e0';ctx.lineWidth=3;rrect(-31,-19,62,30,6);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#5a0000';ctx.lineWidth=1.5;rrect(-33,-21,66,34,7);ctx.stroke();
+  ctx.fillStyle='#ffe066';ctx.strokeStyle='#5a2a00';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-22,-15);ctx.lineTo(-27,-3);ctx.lineTo(-23,-3);ctx.lineTo(-26,7);ctx.lineTo(-17,-7);ctx.lineTo(-21,-7);ctx.lineTo(-17,-15);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font='13px "Lilita One",Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#7a0a0a';ctx.strokeText('DANGER',5,-4);ctx.fillText('DANGER',5,-4);
+  ctx.fillStyle='#d8d8d8';for(const nx of[-27,27]){ctx.beginPath();ctx.arc(nx,-15,1.6,0,7);ctx.fill();}ctx.restore();}
+function drawDanger(){if(G.phase!=='play'||G.over)return;for(const p of pieces){if(p.team!=='r'||p.dead||!(p.bn>=3)||pieceAt(p.pr,p.pc))continue;const x=BX+p.pc*CELL+CELL/2,y=BY+p.pr*CELL+CELL*.5;
   ctx.save();ctx.globalAlpha=.18+.1*Math.sin(T/200);ctx.fillStyle='#ff2a2a';ctx.fillRect(BX+p.pc*CELL+2,BY+p.pr*CELL+2,CELL-4,CELL-4);ctx.restore();dangerSign(x,y);}}
 function startZap(p){G.zap={p,t0:T,f:cellFeet(p.r,p.c)};G.busy=true;sfx('zap');vibe(150);}
 function boltPath(x0,y0,x1,y1,seed){const pts=[[x0,y0]];let sd=seed;const R=()=>(sd=(sd*9301+49297)%233280)/233280;const n=9;for(let i=1;i<n;i++){const u=i/n;pts.push([x0+(x1-x0)*u+(R()-.5)*46,y0+(y1-y0)*u]);}pts.push([x1,y1]);return pts;}
@@ -581,9 +591,9 @@ function coinFace(team,R){const g=ctx.createRadialGradient(-R*.3,-R*.3,R*.1,0,0,
   ctx.strokeStyle='rgba(122,74,0,.6)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,R*.78,0,7);ctx.stroke();}
 function drawCoin(){const c=G.coin;if(!c)return;const t=T-c.t0;if(t>2900){G.coin=null;return;}const fade=Math.min(1,t/200,(2900-t)/250);
   ctx.save();ctx.globalAlpha=fade;ctx.fillStyle='rgba(10,8,30,.6)';ctx.fillRect(0,-OY,W,H2);
-  outlined('3 TIES IN A ROW!',W/2,170,'44px "Lilita One",Arial','#ffe066','#3a1450',9);outlined('Coin toss decides',W/2,212,'24px "Lilita One",Arial','#fff','#3a1450',6);
+  outlined('4 TIES IN A ROW!',W/2,170,'44px "Lilita One",Arial','#ffe066','#3a1450',9);outlined('Coin toss decides',W/2,212,'24px "Lilita One",Arial','#fff','#3a1450',6);
   const D=1800,u=Math.min(1,t/D),fin=c.w==='r'?0:Math.PI,th=ease.out(u)*(Math.PI*2*7+fin),y=H/2+10-Math.sin(Math.PI*u)*150,R=105;
-  if(t>=D&&!c.land){c.land=1;sfx('select');vibe(40);}
+  if(t>=D&&!c.land){c.land=1;sfx('coinland');vibe(40);}if(t>=D+250&&!c.say){c.say=1;sfx(c.w==='r'?'flag':'tie');}
   const sq=t>D&&t<D+220?1-.12*Math.sin((t-D)/220*Math.PI):1;
   ctx.save();ctx.translate(W/2,H/2+90);ctx.globalAlpha=fade*.35;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(0,0,R*(1-.4*Math.sin(Math.PI*u)),R*.18,0,0,7);ctx.fill();ctx.restore();
   ctx.save();ctx.translate(W/2,y);const cx=Math.cos(th);ctx.scale(Math.max(.04,Math.abs(cx))/sq,sq);if(Math.abs(cx)<.25){ctx.fillStyle='#c8901a';ctx.fillRect(-R,-R*.12,R*2,R*.24);}coinFace(cx>=0?'r':'b',R);ctx.restore();
@@ -969,12 +979,12 @@ G.pickNow=()=>{if(G.picked)return;G.picked=true;G.waitT=T;const els=['fire','wat
 const CHOOSE_MS=6000;
 G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new elements
   const red=G.W.team==='r'?G.W:G.L,blue=red===G.W?G.L:G.W;red.item=G.pickR;blue.item=G.pickB;{const tp=SAVE.tp=SAVE.tp||{},k=G.pickR,o=tp[k]||[0,0];o[0]++;if(BEATS[k]===G.pickB)o[1]++;tp[k]=o;}
-  let W_,L_,coin=false;if(G.pickR===G.pickB){G.tieN=(G.tieN||1)+1;if(G.tieN>=3){coin=true;W_=Math.random()<.5?red:blue;L_=W_===red?blue:red;L_.item=Object.keys(BEATS).find(k=>BEATS[W_.item]===k);}else{W_=G.W;L_=G.L;}}else if(BEATS[G.pickR]===G.pickB){W_=red;L_=blue;}else{W_=blue;L_=red;}
+  let W_,L_,coin=false;if(G.pickR===G.pickB){G.tieN=(G.tieN||1)+1;if(G.tieN>=4){coin=true;W_=Math.random()<.5?red:blue;L_=W_===red?blue:red;L_.item=Object.keys(BEATS).find(k=>BEATS[W_.item]===k);}else{W_=G.W;L_=G.L;}}else if(BEATS[G.pickR]===G.pickB){W_=red;L_=blue;}else{W_=blue;L_=red;}
   if(W_!==G.W){const t=b.r.team;b.r.team=b.e.team;b.e.team=t;}MIR=W_.team==='b';
   G.W=W_;G.L=L_;G.wTeam=W_.team;G.lTeam=L_.team;W_.id='hero';L_.id='enemy';
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
   b.tfb=null;b.tcol=null;b.choose=null;b.fb=null;b.hit=null;b.thrown=null;b.vEff=null;b.toss=null;r.expr=e.expr='calm';r.item=e.item=null;
-  b.t=combo.tie?700+600+2300:700+600+1400;if(combo.tie){r.item=e.item=combo.a;}if(coin){G.coin={t0:T,w:W_.team};sfx('tie');}};
+  b.t=combo.tie?700+600+2300:700+600+1400;if(combo.tie){r.item=e.item=combo.a;}if(coin){G.coin={t0:T,w:W_.team};sfx('coinflip');}};
 function finishBattle(){
   const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'){if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
   (G.pops=G.pops||[]).push({team:L_.team,t:T});
@@ -1195,6 +1205,8 @@ function sfx(k){if(!SAVE.snd)return;auInit();const c=AU.ctx;if(!c||c.state!=='ru
   case 'land':noise(t,.1,.3,'lowpass',500,200,.8);tone(140,t,.12,'sine',.3,null,80);break;
   case 'clash':noise(t,.25,.45,'bandpass',1800,600,.9);tone(220,t,.25,'square',.12,null,110);break;
   case 'hit':noise(t,.35,.6,'lowpass',2400,300,.7);tone(160,t,.35,'sine',.5,null,50);tone(90,t,.4,'triangle',.3,null,45);vibe(60);break;
+  case 'coinflip':[0,.07].forEach(d=>{tone(2093,t+d,.55,'sine',.16);tone(3136,t+d,.4,'triangle',.07);tone(5274,t+d,.18,'sine',.035);});noise(t,.35,.12,'bandpass',1200,4000,1.5);for(let i=0;i<14;i++){const u=i/14,dt=1.6*(1-Math.pow(1-u,1.6));tone(2600+((i%2)*500),t+.15+dt,.06,'sine',.05*(1-u*.5));}break;
+  case 'coinland':tone(2489,t,.35,'sine',.2);tone(3729,t,.22,'triangle',.09);tone(180,t,.12,'sine',.25,null,90);noise(t,.06,.2,'highpass',3000,6000,.8);[.09,.16,.21,.25].forEach((d,i)=>tone(2489+i*40,t+d,.09,'sine',.1/(i+1)));break;
   case 'zap':noise(t,.5,.9,'highpass',2000,600,.8);noise(t+.02,.9,.5,'lowpass',900,120,1.4);tone(70,t,.6,'sawtooth',.25,null,40);break;
   case 'tie':[523,659].forEach((f,i)=>tone(f,t+i*.06,.25,'square',.12));noise(t,.2,.3,'highpass',3000,5000,.6);break;
   case 'trap':noise(t,1.1,.45,'bandpass',300,2200,2.5);noise(t+.2,.9,.3,'bandpass',1800,400,3);tone(200,t,.9,'sine',.12,null,600);vibe(120);break;
@@ -1770,7 +1782,7 @@ function settleMatch(win){quest('play');if(win){quest('win');if(STAKE&&STAKE.el)
 const CPU_REWARD=15;
 function goHome(skipInter){if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';G.over=null;battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={HB,SAVE,HOME,AUTH,doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={HB,SAVE,HOME,AUTH,AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
