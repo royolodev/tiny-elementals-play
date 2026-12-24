@@ -1604,7 +1604,7 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
   async joinRoom(code){try{await this.auth();this.reset();const id=await this.rpc('join_room',{code});this.m=id;
       const {data}=await AUTH.sb.from('matches').select('arena').eq('id',id).maybeSingle();this.arena=ARENAS.find(a=>a.theme===(data&&data.arena))||ARENAS[0];this.listen();await this.fetch();return true;}
     catch(e){this.reset();return /not found|own room/.test((e&&e.message)||'')?'nf':'err';}},
-  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false});},
+  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{evKey:'',on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false});},
   listen(){const sb=AUTH.sb;this.ch=sb.channel('m:'+this.m).on('postgres_changes',{event:'UPDATE',schema:'public',table:'matches',filter:'id=eq.'+this.m},pl=>this.row(pl.new))
       .on('broadcast',{event:'emo'},pl=>{if(this.on&&pl.payload)sendEmote('b',pl.payload.e);}).subscribe();
     clearInterval(this.poll);this.poll=setInterval(()=>this.fetch(),2500);},
@@ -1616,7 +1616,7 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
       AUTH.sb.from('profiles').select('name').eq('user_id',opp).maybeSingle().then(({data})=>{this.oppName=(data&&data.name)||'Opponent';if(HOME.mm&&HOME.mm.real){HOME.mm.name=this.oppName;HOME.mm.found=T;}},()=>{this.oppName='Opponent';if(HOME.mm)HOME.mm.found=T;});}
     if(!this.on)return;
     if(R.status==='play'&&G.phase!=='play'&&this.waitArmy){this.waitArmy=false;G.phase='play';G.started=true;G.turn=this.lt(R.turn);G.turnT=T;this.turnAt=Date.now();G.busy=false;toastGame(G.turn==='r'?'You go first!':'Opponent goes first');return;}
-    const ev=R.last_event;if(ev&&(R.status==='play'||R.status==='tie'||R.status==='over'))this.q.push({ev,status:R.status,turn:R.turn});
+    const ev=R.last_event,ek=JSON.stringify(ev)+'|'+R.turn_started;if(ev&&ek!==this.evKey&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;this.q.push({ev,status:R.status,turn:R.turn});}
     if(R.status==='over')this.q.push({over:R.winner});},
   // build the local board so each piece knows its server id
   begin(){this.on=true;for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
@@ -1629,6 +1629,12 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
   resign(){if(this.m&&this.on)this.rpc('resign',{m:this.m}).catch(()=>{});},
   emote(e){try{this.ch&&this.ch.send({type:'broadcast',event:'emo',payload:{e}});}catch(x){}},
   idle(){return !G.anim&&battle.idle&&!G.zap&&!G.coin&&!G.over;},
+  // put every piece where the server says it is (used when an update was missed)
+  sync(R){if(!R||!R.board)return;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(!p)continue;
+      if(sp.dead){p.dead=true;p.hide=true;continue;}const l=this.L(sp.r,sp.c);p.r=l.r;p.c=l.c;p.ox=p.oy=0;p.lift=0;p.busy=false;p.bn=0;p.pr=p.pc=null;
+      if(sp.rev){p.rev=true;if(sp.item&&p.team==='b')p.item=sp.item;}}
+    pieces=pieces.filter(p=>!p.dead);this.q=this.q.filter(x=>x.over!==undefined);G.sel=null;G.moves=[];G.busy=false;},
+  inSync(R){if(!R||!R.board)return true;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(sp.dead){if(p)return false;continue;}if(!p)return false;const l=this.L(sp.r,sp.c);if(p.r!==l.r||p.c!==l.c)return false;}return true;},
   tick(){if(!this.on||G.phase!=='play')return;
     // a tie is being decided: the server's answer gives both picks
     if(this.inTie&&battle.choose!=null&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
@@ -1637,13 +1643,14 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
         this.sentPick=false;G.picked=true;G.waitT=T;if(ev.kind!=='tie')this.inTie=false;return;}}
     if(this.q.length&&this.idle()){const x=this.q.shift();
       if(x.over!==undefined){if(!G.over){const w=x.over;toastGame(w==='d'?'Draw':'Game over');gameOver(w==='d'?'d':this.lt(w));}return;}
-      const ev=x.ev,mover=this.bySid(ev.piece||ev.att);if(!mover)return;G.turn=mover.team;
-      if(ev.kind==='move'||ev.kind==='zap'){const l=this.L(ev.r,ev.c);doMove(mover,l.r,l.c,1);}
-      else{const d=this.bySid(ev.def);if(!d)return;if(mover.team==='b')mover.item=ev.att_item||ev.item;
+      const ev=x.ev,mover=this.bySid(ev.piece||ev.att);if(!mover){this.sync(this.last);return;}G.turn=mover.team;
+      const adj=(r,c)=>Math.abs(mover.r-r)+Math.abs(mover.c-c)===1;
+      if(ev.kind==='move'||ev.kind==='zap'){const l=this.L(ev.r,ev.c);if(!adj(l.r,l.c)||pieceAt(l.r,l.c)){this.sync(this.last);return;}doMove(mover,l.r,l.c,1);}
+      else{const d=this.bySid(ev.def);if(!d||d===mover||!adj(d.r,d.c)){this.sync(this.last);return;}if(mover.team==='b')mover.item=ev.att_item||ev.item;
         if(d.team==='b')d.item=ev.kind==='trap'?'air':ev.kind==='flag'?'flag':ev.kind==='tie'?ev.item:ev.def_item;
         if(ev.kind==='tie'){this.inTie=true;this.sentPick=false;}doMove(mover,d.r,d.c,1);}
       this.turnAt=Date.now();return;}
-    if(!this.q.length&&this.idle()&&this.last&&this.last.status==='play'){const st=this.lt(this.last.turn);this.inTie=false;if(G.turn!==st){G.turn=st;G.turnT=T;G.busy=false;this.turnAt=Date.now();}}
+    if(!this.q.length&&this.idle()&&this.last&&this.last.status==='play'){if(!this.inSync(this.last))this.sync(this.last);const st=this.lt(this.last.turn);this.inTie=false;if(G.turn!==st){G.turn=st;G.turnT=T;G.busy=false;this.turnAt=Date.now();}}
     // the opponent stopped playing: claim the win after the server's 45 s clock
     if(G.turn==='b'&&this.idle()&&!this.q.length&&Date.now()-this.turnAt>48000&&Date.now()-this.claimAt>5000){this.claimAt=Date.now();this.rpc('claim_timeout',{m:this.m}).then(()=>this.fetch(),()=>{});}}};
 
