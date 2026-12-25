@@ -49,7 +49,7 @@ const early=keys.filter(k=>!LATE.test(k)),late=keys.filter(k=>LATE.test(k));left
 const NIMG=early.length,loadP=()=>{const b=document.getElementById('loadbar');if(b)b.style.width=Math.round(100*(1-left/NIMG))+'%';};
 for(const k of keys){IMG[k]=new Image();}
 // images the loading screen itself needs come first
-const BOOTK=/^(u_sky|u_logo|u_cloud_back|u_cloud_front|i_fire|i_water|i_earth|(B_|S_|SB_)?(h_calm|h_blink|cape|s_cape|s_torso|j_\w+)|(B_)?f_\w+)$/;
+const BOOTK=/^(u_sky|u_logo|u_cloud_back|u_cloud_front|u_isl_\w+)$/;
 let bootLeft=keys.filter(k=>BOOTK.test(k)).length;
 for(const k of keys.filter(k=>BOOTK.test(k))){const i=IMG[k];i.onload=i.onerror=()=>{loadP();if(!early.includes(k))lateLeft--;else left--;if(--bootLeft===0)LOAD.bootOk=true;if(left===0&&!LOAD.realDone){LOAD.realDone=true;loadLate(true);}};i.src=IMG_BASE+SRC[k];}
 for(const k of early.filter(k=>!BOOTK.test(k))){const i=IMG[k];i.onload=i.onerror=()=>{loadP();if(--left===0&&!LOAD.realDone){LOAD.realDone=true;loadLate(true);}};i.src=IMG_BASE+SRC[k];}
@@ -72,19 +72,29 @@ function drawLoad(a){const t=T;ctx.save();ctx.globalAlpha=a;
   // drifting clouds
   for(let i=0;i<4;i++){const sp=.012+i*.004,w=180+i*40,x=OX+((t*sp+i*260)%(VW+w*2))-w,y=-OY+H2*(.2+.17*i);ctx.globalAlpha=a*.55;sprite(i%2?'u_cloud_back':'u_cloud_front',x,y,w);}ctx.globalAlpha=a;
   // logo
-  {const y=Math.max(120,-OY+H2*.17),bob=Math.sin(t/700)*6,k=1+.015*Math.sin(t/350);ctx.save();ctx.translate(W/2,y+bob);ctx.scale(k,k);sprite('u_logo',0,0,Math.min(560,VW-60));ctx.restore();}
-  // two wizards throwing an element ball back and forth
-  {const cy=-OY+H2*.6,dx=Math.min(165,VW*.28),P=1400,ph=(t%(2*P))/P,dir=ph<1?1:-1,u=ph<1?ph:ph-1,els=['i_fire','i_water','i_earth'],el=els[Math.floor(t/(2*P))%3];
-   const hopR=dir>0?Math.max(0,Math.sin(Math.min(1,u*4)*Math.PI))*26:Math.max(0,Math.sin(Math.max(0,(u-.75)*4)*Math.PI))*18,
-         hopB=dir<0?Math.max(0,Math.sin(Math.min(1,u*4)*Math.PI))*26:Math.max(0,Math.sin(Math.max(0,(u-.75)*4)*Math.PI))*18;
-   for(const [tm,x,hop,fl] of [['r',W/2-dx,hopR,false],['b',W/2+dx,hopB,true]]){
-     sprite('u_cloud_back',x,cy+40,270);
-     drawChar({team:tm,view:'front',item:tm==='r'?'fire':'water',x,y:cy+10-hop*1.3,S:.2,seed:tm==='r'?21:22,flip:fl,a:1});
-     sprite('u_cloud_front',x,cy+70,262);}
-   // the ball flies on an arc from the thrower's hand to the catcher
-   const x0=W/2-dir*dx*.62,x1=W/2+dir*dx*.62,bx=lerp(x0,x1,u),by=cy-150-Math.sin(u*Math.PI)*130;
-   for(let k=1;k<6;k++){const uu=Math.max(0,u-k*.035),tx=lerp(x0,x1,uu),tyy=cy-150-Math.sin(uu*Math.PI)*130;ctx.globalAlpha=a*(.35-k*.06);sprite(el,tx,tyy,40-k*4);}ctx.globalAlpha=a;
-   ctx.save();ctx.translate(bx,by);ctx.rotate(t/180*dir);const g=ctx.createRadialGradient(0,0,4,0,0,46);g.addColorStop(0,'rgba(255,240,180,.55)');g.addColorStop(1,'rgba(255,240,180,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,46,0,7);ctx.fill();sprite(el,0,0,54);ctx.restore();}
+  {const y=Math.max(120,-OY+H2*.17),bob=Math.sin(t/700)*6,ab=LOAD.arr?Math.min(1,(t-LOAD.arr)/450):0,k=1+.015*Math.sin(t/350)+(ab>0&&ab<1?Math.sin(ab*Math.PI)*.18*(1-ab*.4):0);ctx.save();ctx.translate(W/2,y+bob);ctx.scale(k,k);sprite('u_logo',0,0,Math.min(560,VW-60));ctx.restore();}
+  // ---- loading: flying towards the player's arena
+  {const cy=-OY+H2*.56,p=Math.max(0,Math.min(1,LOAD.shown)),A=ARENAS[SAVE.arena]||ARENAS[0];
+   const s=lerp(.3,1,ease.out(p)),iw=Math.min(480,VW*.72)*s,sway=Math.sin(t/1100)*.03,iy=cy-30-(1-s)*90+Math.sin(t/900)*7;
+   // sun rays behind the island, stronger as we get close
+   ctx.save();ctx.translate(W/2,iy-20);ctx.rotate(t/9000);ctx.globalAlpha=.10+.2*p;for(let i=0;i<12;i++){ctx.rotate(Math.PI/6);const g=ctx.createLinearGradient(0,0,0,-520);g.addColorStop(0,'rgba(255,236,170,.9)');g.addColorStop(1,'rgba(255,236,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-26,0);ctx.lineTo(26,0);ctx.lineTo(70,-520);ctx.lineTo(-70,-520);ctx.closePath();ctx.fill();}ctx.restore();
+   // birds circling far behind the island
+   const bird=(x,y,sz,ph,a)=>{ctx.save();ctx.globalAlpha=a;ctx.translate(x,y);ctx.strokeStyle='rgba(60,20,80,.85)';ctx.lineWidth=Math.max(1.5,sz*.16);ctx.lineCap='round';const f=Math.sin(ph)*sz*.45;ctx.beginPath();ctx.moveTo(-sz,-f);ctx.quadraticCurveTo(-sz*.45,-sz*.35-f*.3,0,0);ctx.quadraticCurveTo(sz*.45,-sz*.35-f*.3,sz,-f);ctx.stroke();ctx.restore();};
+   for(let i=0;i<5;i++){const a=t/(3400+i*300)+i*1.25,bx=W/2+Math.cos(a)*iw*(.75+i*.06),by=iy-iw*.32+Math.sin(a*1.3)*iw*.12-i*8;if(Math.sin(a)<0)bird(bx,by,(15+i*2)*Math.max(.6,s),t/90+i*2,.85);}
+   // the island, with leaves drifting down
+   ctx.save();ctx.translate(W/2,iy);ctx.rotate(sway);
+   sprite(A.isl,0,0,iw);
+   ctx.restore();
+   for(let i=0;i<7;i++){const u=((t/4200+i/7)%1),lx=W/2+(Math.sin(i*2.1)*.45)*iw+Math.sin(u*10+i)*18,ly=iy+iw*.15+u*iw*.9;ctx.save();ctx.globalAlpha=(1-u)*Math.min(1,u*5);ctx.translate(lx,ly);ctx.rotate(u*8+i);ctx.fillStyle=i%2?'#7cc04a':'#a8d860';ctx.beginPath();ctx.ellipse(0,0,6*s+2,3*s+1,0,0,7);ctx.fill();ctx.restore();}
+   // birds in front
+   for(let i=0;i<5;i++){const a=t/(3400+i*300)+i*1.25,bx=W/2+Math.cos(a)*iw*(.75+i*.06),by=iy-iw*.32+Math.sin(a*1.3)*iw*.12-i*8;if(Math.sin(a)>=0)bird(bx,by,(20+i*2)*Math.max(.6,s),t/90+i*2,1);}
+   // clouds rushing past the camera (we are flying forward)
+   for(let i=0;i<7;i++){const u=((t/2600+i/7)%1),sd=i%2?1:-1,x=W/2+sd*(60+u*u*VW*.9),y=cy+40+((i*53)%120)-40+u*120,w=120+u*u*620;ctx.globalAlpha=Math.min(1,u*3)*(1-Math.max(0,u-.75)*4);sprite(i%3?'u_cloud_front':'u_cloud_back',x,y,w);}ctx.globalAlpha=1;
+   // speed streaks
+   for(let i=0;i<26;i++){const u=((t/700+i/26)%1),a=i*2.39,r0=40+u*u*VW*.8,x=W/2+Math.cos(a)*r0,y=cy-40+Math.sin(a)*r0*.7;ctx.globalAlpha=u*.6;ctx.strokeStyle='#fff';ctx.lineWidth=1+u*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*u*26,y+Math.sin(a)*u*18);ctx.stroke();}ctx.globalAlpha=1;
+   // arrival flash at 100%
+   if(p>=.999){if(!LOAD.arr)LOAD.arr=t;const f=Math.max(0,1-(t-LOAD.arr)/500);if(f>0){ctx.globalAlpha=f*.7;ctx.fillStyle='#fff8e0';ctx.fillRect(OX,-OY,VW,H2);ctx.globalAlpha=1;}}else LOAD.arr=0;
+  }
   // tip
   {const by=Math.min(-OY+H2-120,H+OY-120),i=Math.floor(t/2600)%TIPS.length,ft=(t%2600)/2600,fa=Math.min(1,ft*6,(1-ft)*6);ctx.globalAlpha=a*fa;
    outlined(TIPS[i],W/2,by-34,'24px "Lilita One",Arial','#fff','#1a0640',6);ctx.globalAlpha=a;
