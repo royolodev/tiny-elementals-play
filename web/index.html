@@ -35,12 +35,13 @@ function pokiEv(n){try{if(PLAT==='poki'&&window.PokiSDK)PokiSDK[n]();}catch(e){}
 if(PLAT==='poki'&&window.PokiSDK){try{PokiSDK.init().catch(()=>{});}catch(e){}}
 const W=720,H=900,COLS=7,ROWS=6,CELL=86,BX=(W-COLS*CELL)/2,BY=184;
 const cv=document.getElementById('c'),mctx=cv.getContext('2d');let ctx=mctx;const oc=document.createElement('canvas'),octx=oc.getContext('2d');
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); // iPhones: smaller canvas, much faster
 let dpr=1,H2=900,OY=0,OX=0,VW=720,BTNS=false;function fit(){const box=cv.parentElement.getBoundingClientRect(),vw=box.width||innerWidth,vh=box.height||innerHeight;
   VW=vw/vh<.75?660:720;OX=(W-VW)/2;  // on phones, crop the empty side margins so everything is drawn ~10% bigger
   H2=Math.round(Math.max(900,Math.min(1700,VW*vh/vw)));OY=(H2-900)/2;const dw=Math.min(vw,vh*VW/H2);
-  dpr=Math.min(3,window.devicePixelRatio||1)*dw/VW;cv.width=oc.width=Math.round(VW*dpr);cv.height=oc.height=Math.round(H2*dpr);cv.style.width=dw+'px';cv.style.height=(dw*H2/VW)+'px';
+  dpr=Math.min(IOS?2:3,window.devicePixelRatio||1)*dw/VW;const nw=Math.round(VW*dpr),nh=Math.round(H2*dpr);if(cv.width!==nw||cv.height!==nh){cv.width=oc.width=nw;cv.height=oc.height=nh;}cv.style.width=dw+'px';cv.style.height=(dw*H2/VW)+'px';
   if(BTNS){REDO.y=SHUFB.y=NEWB.y=790;NEWB2.y=781;}}
-fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
+fit();let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fit,120);});addEventListener('orientationchange',()=>setTimeout(fit,200));
 const IMG={},SS={};const keys=Object.keys(SRC).filter(k=>!k.startsWith('_s_'));let left=keys.length;
 for(const k in SRC)if(k.startsWith('_s_'))SS[k.slice(3)]=SRC[k];
 // progressive loading: the home screen and pieces first, battle/emote/board art in the background
@@ -399,7 +400,7 @@ function drawBoard(){const th=THEMES[THEME];document.body.style.background=th.da
   if(G.phase==='play'||!G.phase)playerCard(752,'r',SAVE.name||'You');
   if(G.sel){const p=G.sel;ctx.save();ctx.strokeStyle='#ffe066';ctx.lineWidth=4;ctx.strokeRect(BX+p.c*CELL+3,BY+p.r*CELL+3,CELL-6,CELL-6);ctx.restore();}
   // turn / setup ribbon
-  if(G.phase&&G.phase!=='play'&&!(G.intro&&T-G.intro<VS_MS)){const msg={flag:'Place your flag!',trap:'Place your secret trap!',ready:'Ready?'}[G.phase];{const y=BY+ROWS*CELL/2-CELL/2+18,p=1+.03*Math.sin(T/260);ctx.save();ctx.translate(W/2,y);ctx.scale(p,p);ctx.textAlign='center';ctx.font='46px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='rgba(40,60,10,.75)';ctx.strokeText(msg,0,0);ctx.fillStyle='#fffbe0';ctx.fillText(msg,0,0);
+  if(G.phase&&G.phase!=='play'&&!ONL.waitArmy&&!(G.intro&&T-G.intro<VS_MS)){const msg={flag:'Place your flag!',trap:'Place your secret trap!',ready:'Ready?'}[G.phase];{const y=BY+ROWS*CELL/2-CELL/2+18,p=1+.03*Math.sin(T/260);ctx.save();ctx.translate(W/2,y);ctx.scale(p,p);ctx.textAlign='center';ctx.font='46px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='rgba(40,60,10,.75)';ctx.strokeText(msg,0,0);ctx.fillStyle='#fffbe0';ctx.fillText(msg,0,0);
       const sub={flag:'Tap the piece that will guard it',trap:'Tap the piece that hides the tornado',ready:''}[G.phase];ctx.font='600 20px Fredoka,Arial';ctx.lineWidth=6;ctx.strokeText(sub,0,34);ctx.fillStyle='#fffbe0';ctx.fillText(sub,0,34);ctx.restore();}
     if(G.phase!=='ready'){ctx.save();ctx.globalAlpha=.18+.12*Math.sin(T/250);ctx.fillStyle='#ffe066';ctx.fillRect(BX,BY+4*CELL,COLS*CELL,2*CELL);ctx.restore();}}
   else if(!G.over)ribbon(G.turn==='r'?'YOUR TURN':"OPPONENT'S TURN",BY-30,G.turn==='r'?['#ff5a3a','#c21d0e']:['#4a8cff','#1d4fc0']);
@@ -1024,7 +1025,8 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}if(G.intro&&T-G.intro<
   if(G.over){if(T>G.overT+1500&&!G.adUsed&&G.paid>0&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
   if((G.phase==='play')&&!G.over&&battle.idle&&Math.abs(x-NEWB2.x)<NEWB2.w/2&&Math.abs(y-NEWB2.y)<NEWB2.h/2){goHome();return;}
   if(G.phase&&G.phase!=='play'){
-    const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;if(hit(NEWB)){if(STAKE&&STAKE.online&&!ONL.on){SAVE.coins+=STAKE.entry;save();}walFinish('x');goHome();return;}if(hit(SHUFB)){shuffleOwn();return;}
+    const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;if(hit(NEWB)){if(STAKE&&STAKE.online&&!ONL.on){SAVE.coins+=STAKE.entry;save();}walFinish('x');goHome();return;}if(ONL.waitArmy)return; // army already sent: only Leave works until the opponent is ready
+    if(hit(SHUFB)){shuffleOwn();return;}
     if(G.phase==='ready'&&Math.abs(x-STARTB.x)<STARTB.w/2&&Math.abs(y-STARTB.y)<STARTB.h/2){beginPlay('');if(!ONL.on&&Math.random()<.5)setTimeout(()=>sendEmote('b',Math.random()<.6?'Good luck!':'Hello!'),700);return;}
     if(G.phase==='ready'&&Math.abs(x-REDO.x)<REDO.w/2&&Math.abs(y-REDO.y)<REDO.h/2){G.phase='flag';return;}
     const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CELL);setupTap(pieceAt(r,c));return;}
@@ -1110,7 +1112,7 @@ const GHV={};function drawSetupUI(){let anyH=false;const btn=(b,txt,main,off)=>{
   ctx.fillStyle=g;ctx.strokeStyle='#2a1a08';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h,12);ctx.fill();ctx.stroke();
   ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x-b.w/2+10,b.y-b.h/2+4);ctx.lineTo(b.x+b.w/2-10,b.y-b.h/2+4);ctx.stroke();
   ctx.fillStyle=main?'#3a1e00':'#e8eefc';ctx.font=(main?'24px "Lilita One"':'600 17px Fredoka')+',Arial';ctx.textAlign='center';ctx.fillText(txt,b.x,b.y+(main?8:6));ctx.restore();ctx.restore();};
-  if(G.phase==='play'){if(!G.over&&battle.idle)btn(NEWB2,'Leave',false);}else{btn(NEWB,'Leave',false);btn(SHUFB,'Shuffle',false);if(G.phase==='ready'){btn(REDO,'Redo',false);btn(STARTB,'START!',true);}}
+  if(G.phase==='play'){if(!G.over&&battle.idle)btn(NEWB2,'Leave',false);}else{btn(NEWB,'Leave',false);if(!ONL.waitArmy)btn(SHUFB,'Shuffle',false);if(G.phase==='ready'&&!ONL.waitArmy){btn(REDO,'Redo',false);btn(STARTB,'START!',true);}}
   if(SCENE==='game'&&!G.hover)cv.style.cursor=anyH?'pointer':'default';}
 const TURN_STEPS=[15000,10000,6000];function turnMs(t){const m=(G.miss&&G.miss[t])||0;return TURN_STEPS[Math.min(m,2)];}
 function turnLeft(){if(G.phase!=='play'||G.over||G.busy||G.anim)return null;return Math.max(0,turnMs(G.turn)-(T-(G.turnT??T)));}
