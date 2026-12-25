@@ -611,7 +611,7 @@ let last=0;
 function frame(now){if(ONL.on)ONL.tick();const raw=Math.min(50,now-(last||now));last=now;let dt=raw*speed;if(hitStop>0){hitStop-=raw;dt*=.03;}T+=dt;camStep(dt);
   fidgets();stepAnim();if(!battle.idle&&!(G.coin&&T-G.coin.t0<2900))battleStep(battle.fast&&!combo.tie&&!G.wasTie&&battle.choose==null?dt*4:dt);if(battle.r){exprTrack(battle.r);exprTrack(battle.e);springStep(battle.r,dt);springStep(battle.e,dt);}stepParts(dt);shake=Math.max(0,shake-dt/320);flash=Math.max(0,flash-dt/160);
   if(battle.done&&!battle.fin){battle.fin=1;finishBattle();}
-  ctx.setTransform(dpr,0,0,dpr,-OX*dpr,0);if(SCENE==='home'){ctx.translate(0,OY);drawHome();drawNewEmo();requestAnimationFrame(frame);return;}{const L=turnLeft();if(G.turn==='r'&&L!=null&&L<5000&&L>0){const s=Math.ceil(L/1000);if(s!==G.tickS){G.tickS=s;sfx('tick');}}else G.tickS=0;}drawBackdrop();ctx.translate(0,OY);drawBoard();drawDanger();drawReady();drawPieces();drawZap();drawBadges();drawArrows();drawBattle();ctx.save();if(battle.r&&!battle.done)camApply(1);drawParts();drawPoof();ctx.restore();drawVictim();drawOverlay();drawWaitTurn();drawPops();if(!G.over||T>G.overT)drawEmoteUI();drawOver();drawSetupUI();requestAnimationFrame(frame);}
+  ctx.setTransform(dpr,0,0,dpr,-OX*dpr,0);if(SCENE==='home'){ctx.translate(0,OY);drawHome();drawNewEmo();requestAnimationFrame(frame);return;}{const L=turnLeft();if(G.turn==='r'&&L!=null&&L<5000&&L>0){const s=Math.ceil(L/1000);if(s!==G.tickS){G.tickS=s;sfx('tick');}}else G.tickS=0;}drawBackdrop();ctx.translate(0,OY);drawBoard();drawDanger();drawReady();drawPieces();drawZap();drawBadges();drawArrows();drawBattle();ctx.save();if(battle.r&&!battle.done)camApply(1);drawParts();drawPoof();ctx.restore();drawVictim();drawOverlay();drawWaitTurn();drawPops();if(!G.over||T>G.overT)drawEmoteUI();drawSkip();drawOver();drawSetupUI();requestAnimationFrame(frame);}
 
 // ================= THE GAME =================
 const HE={fire:'Fire',water:'Water',earth:'Earth'},BEATS={fire:'earth',earth:'water',water:'fire'},PROJ={fire:'v_fireball',water:'v_water',earth:'v_boulder'};
@@ -911,6 +911,12 @@ function emCard(k,x,y,w,gray,at){const im=IMG['eb'+k];if(!im)return;ctx.save();i
 const SORC_EMO=[16,17,18,19];
 function sendEmote(team,e){if(team==='r'){if(T<(G.emCool||0))return;G.emCool=T+2200;if(ONL.on)ONL.emote(e);}emoSound(e);(G.emb=G.emb||{})[team]={e,t0:T};}
 const EMB={x:W-62,y:716,r:26};
+const SKB={x:W-70,y:132,w:104,h:36};
+function canSkip(){return !G.over&&G.phase==='play'&&!battle.idle&&!battle.done&&!battle.fast&&(battle.t||0)>300&&!G.wasTie&&!combo.tie&&battle.choose==null&&!G.coin;}
+function drawSkip(){if(!canSkip())return;SKB.x=Math.min(W-70,OX+VW-SKB.w/2-16);const b=SKB,hv=G.mx!=null&&Math.abs(G.mx-b.x)<b.w/2&&Math.abs(G.my-b.y)<b.h/2,a=Math.min(1,((battle.t||0)-300)/250);
+  ctx.save();ctx.globalAlpha=a*(hv?1:.88);ctx.fillStyle='rgba(20,6,40,.55)';rrect(b.x-b.w/2,b.y-b.h/2+3,b.w,b.h,b.h/2);ctx.fill();ctx.fillStyle='rgba(60,24,120,.85)';rrect(b.x-b.w/2,b.y-b.h/2,b.w,b.h,b.h/2);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.font='17px "Lilita One",Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('SKIP',b.x-12,b.y+1);
+  for(let i=0;i<2;i++){const x0=b.x+20+i*10;ctx.beginPath();ctx.moveTo(x0,b.y-7);ctx.lineTo(x0+9,b.y);ctx.lineTo(x0,b.y+7);ctx.closePath();ctx.fill();}ctx.restore();}
 function emPanelBox(){return{x:W/2,y:560,w:Math.min(560,VW-30),h:250};}
 function drawEmoteUI(){if(G.phase!=='play'||G.over)return;
   // the chat button next to my card
@@ -953,8 +959,8 @@ const isDanger=(p,r,c)=>p&&p.bn>=3&&r===p.pr&&c===p.pc&&!pieceAt(r,c);
 function anyMoves(team){return pieces.some(p=>!p.dead&&p.team===team&&legal(p).length);}
 function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}
   if(!G.over&&emoteTap(x,y))return;
-  // tap during a battle plays the rest of it fast; ties and the coin toss are never skipped
-  if(!G.over&&!battle.idle&&!battle.done&&!G.wasTie&&!combo.tie&&battle.choose==null&&!G.coin){battle.fast=1;return;}
+  // SKIP button during a battle plays the rest of it fast; ties and the coin toss are never skipped
+  if(canSkip()&&Math.abs(x-SKB.x)<SKB.w/2+8&&Math.abs(y-SKB.y)<SKB.h/2+8){battle.fast=1;sfx('click');return;}
   if(G.over){if(T>G.overT+1500&&!G.adUsed&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
   if((G.phase==='play')&&!G.over&&battle.idle&&Math.abs(x-NEWB2.x)<NEWB2.w/2&&Math.abs(y-NEWB2.y)<NEWB2.h/2){goHome();return;}
   if(G.phase&&G.phase!=='play'){
@@ -1306,7 +1312,7 @@ const HOME={toast:null,mm:null,slide:0,coinFx:[],shown:0,press:null};
 let STAKE=null;
 const fmt=n=>n.toLocaleString('en-US');
 const homeY={top:()=>14-OY*.94,nav:()=>H-84+OY*.94};
-const HB={play:{x:W/2,y:0,w:300,h:92},cpu:{x:W/2-64,y:0,w:196,h:58},friend:{x:W/2+104,y:0,w:124,h:58},left:{x:0,y:0,w:70,h:100},right:{x:0,y:0,w:70,h:100},isl:{x:W/2,y:0,w:470,h:360},
+const HB={play:{x:W/2,y:0,w:300,h:92},cpu:{x:W/2-66,y:0,w:172,h:50},friend:{x:W/2+98,y:0,w:112,h:50},left:{x:0,y:0,w:70,h:100},right:{x:0,y:0,w:70,h:100},isl:{x:W/2,y:0,w:470,h:360},
   chest:{x:0,y:0,w:150,h:170},gift:{x:0,y:0,w:150,h:170},coins:{x:0,y:0,w:200,h:50}};
 const NAV=[[PLAT==='poki'?'Coins':'Shop','u_shop'],['Ranks','u_trophy'],['Battle','u_battle'],['Quests','quest'],['Settings','u_gear']];
 function toast(t){HOME.toast={t,t0:T};}
@@ -1804,7 +1810,7 @@ const sp0=()=>Math.min(OY*.5,120);
 function layoutHome(){const ty=homeY.top(),ny=homeY.nav(),sp=Math.min(OY*.5,120);
   HB.coins.x=OX+VW-118;HB.coins.y=ty+34;
   HB.isl.y=430+sp*.45;HB.left.x=OX+46;HB.right.x=OX+VW-46;HB.left.y=HB.right.y=HB.isl.y+10;
-  HB.play.y=Math.min(ny-150,680+sp*.95);HB.cpu.y=HB.friend.y=HB.play.y+86;if(!ONL.avail()){HB.cpu.x=W/2;HB.cpu.w=260;HB.friend.y=-999;}
+  HB.play.y=Math.min(ny-150,680+sp*.95);HB.cpu.y=HB.friend.y=HB.play.y+86;if(!ONL.avail()){HB.cpu.x=W/2;HB.cpu.w=240;HB.friend.y=-999;}
   HB.chest.x=OX+84;HB.gift.x=OX+VW-84;HB.chest.y=HB.gift.y=HB.play.y-18;}
 function drawHome(){HOME.anyHover=HOME.anyHoverNow;HOME.anyHoverNow=false;layoutHome();checkLevel();const lv=lvlOf(SAVE.xp),ty=homeY.top(),ny=homeY.nav(),A=ARENAS[SAVE.arena];
   // sky background covers the whole screen
