@@ -4,15 +4,17 @@
 <meta property="og:title" content="Play Tiny Elementals with me!"><meta property="og:description" content="Tap to join my room.">
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#6a32c8,#1c0a44);font-family:system-ui,Arial,sans-serif;color:#fff;text-align:center}
 .c{padding:28px 24px;max-width:340px}h1{font-size:26px;margin:0 0 6px;color:#ffe066}.code{font-size:44px;letter-spacing:8px;font-weight:800;margin:14px 0 22px}
-a.b{display:block;margin:10px 0;padding:14px;border-radius:14px;font-weight:800;font-size:18px;text-decoration:none;color:#fff}.app{background:linear-gradient(#ffd84a,#ff9a1a);color:#3a1400!important}.web{background:linear-gradient(#5cc0ff,#2a72e8)}small{opacity:.7}</style></head>
+a.b{display:block;margin:10px 0;padding:14px;border-radius:14px;font-weight:800;font-size:18px;text-decoration:none}.app{background:linear-gradient(#ffd84a,#ff9a1a);color:#3a1400}.store{background:linear-gradient(#8ce05a,#3aa01e);color:#fff}small{opacity:.75;display:block;margin-top:8px}</style></head>
 <body><div class="c"><h1>Tiny Elementals</h1><div>Your friend invited you to a room</div><div class="code" id="code">-----</div>
-<a class="b app" id="app" href="#">OPEN THE GAME</a><a class="b web" id="web" href="web/">PLAY IN THE BROWSER</a><small>Room codes last 30 minutes.</small></div>
+<a class="b app" id="app" href="#">OPEN THE GAME</a><a class="b store" id="store" href="#">GET IT ON GOOGLE PLAY</a>
+<small id="note">Install the game, then open this link again or enter the code in the game: FRIEND → JOIN.</small></div>
 <script>
 const code=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
-const base=location.href.split('?')[0].replace(/join\.html$/,''),web=base+'web/?room='+code;
-document.getElementById('code').textContent=code||'-----';document.getElementById('web').href=web;
-const android=/Android/i.test(navigator.userAgent);
-const intent='intent://room/'+code+'#Intent;scheme=com.royolodev.tinyelementals;package=com.royolodev.tinyelementals;S.browser_fallback_url='+encodeURIComponent(web)+';end';
-document.getElementById('app').href=android?intent:web;
-if(code.length===5){if(android)location.href=intent;else location.replace(web);}
+const store='https://play.google.com/store/apps/details?id=com.royolodev.tinyelementals';
+document.getElementById('code').textContent=code||'-----';document.getElementById('store').href=store;
+const android=/Android/i.test(navigator.userAgent),ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+const intent='intent://room/'+code+'#Intent;scheme=com.royolodev.tinyelementals;package=com.royolodev.tinyelementals;S.browser_fallback_url='+encodeURIComponent(store)+';end';
+const app=document.getElementById('app');
+if(android){app.href=intent;if(code.length===5)location.href=intent;}
+else{app.style.display='none';if(ios)document.getElementById('note').textContent='Tiny Elementals is coming to iPhone soon.';}
 </script></body></html>

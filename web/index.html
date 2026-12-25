@@ -399,7 +399,7 @@ function drawBoard(){const th=THEMES[THEME];document.body.style.background=th.da
   if(G.phase==='play'||!G.phase)playerCard(752,'r',SAVE.name||'You');
   if(G.sel){const p=G.sel;ctx.save();ctx.strokeStyle='#ffe066';ctx.lineWidth=4;ctx.strokeRect(BX+p.c*CELL+3,BY+p.r*CELL+3,CELL-6,CELL-6);ctx.restore();}
   // turn / setup ribbon
-  if(G.phase&&G.phase!=='play'){const msg={flag:'Place your flag!',trap:'Place your secret trap!',ready:'Ready?'}[G.phase];{const y=BY+ROWS*CELL/2-CELL/2+18,p=1+.03*Math.sin(T/260);ctx.save();ctx.translate(W/2,y);ctx.scale(p,p);ctx.textAlign='center';ctx.font='46px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='rgba(40,60,10,.75)';ctx.strokeText(msg,0,0);ctx.fillStyle='#fffbe0';ctx.fillText(msg,0,0);
+  if(G.phase&&G.phase!=='play'&&!(G.intro&&T-G.intro<VS_MS)){const msg={flag:'Place your flag!',trap:'Place your secret trap!',ready:'Ready?'}[G.phase];{const y=BY+ROWS*CELL/2-CELL/2+18,p=1+.03*Math.sin(T/260);ctx.save();ctx.translate(W/2,y);ctx.scale(p,p);ctx.textAlign='center';ctx.font='46px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='rgba(40,60,10,.75)';ctx.strokeText(msg,0,0);ctx.fillStyle='#fffbe0';ctx.fillText(msg,0,0);
       const sub={flag:'Tap the piece that will guard it',trap:'Tap the piece that hides the tornado',ready:''}[G.phase];ctx.font='600 20px Fredoka,Arial';ctx.lineWidth=6;ctx.strokeText(sub,0,34);ctx.fillStyle='#fffbe0';ctx.fillText(sub,0,34);ctx.restore();}
     if(G.phase!=='ready'){ctx.save();ctx.globalAlpha=.18+.12*Math.sin(T/250);ctx.fillStyle='#ffe066';ctx.fillRect(BX,BY+4*CELL,COLS*CELL,2*CELL);ctx.restore();}}
   else if(!G.over)ribbon(G.turn==='r'?'YOUR TURN':"OPPONENT'S TURN",BY-30,G.turn==='r'?['#ff5a3a','#c21d0e']:['#4a8cff','#1d4fc0']);
@@ -671,7 +671,7 @@ let last=0;
 function frame(now){if(ONL.on)ONL.tick();const raw=Math.min(50,now-(last||now));last=now;let dt=raw*speed;if(hitStop>0){hitStop-=raw;dt*=.03;}T+=dt;camStep(dt);
   fidgets();stepAnim();if(!battle.idle&&!(G.coin&&T-G.coin.t0<2900))battleStep(battle.fast&&!combo.tie&&!G.wasTie&&battle.choose==null?dt*4:dt);if(battle.r){exprTrack(battle.r);exprTrack(battle.e);springStep(battle.r,dt);springStep(battle.e,dt);}stepParts(dt);shake=Math.max(0,shake-dt/320);flash=Math.max(0,flash-dt/160);
   if(battle.done&&!battle.fin){battle.fin=1;finishBattle();}
-  ctx.setTransform(dpr,0,0,dpr,-OX*dpr,0);if(SCENE==='home'){ctx.translate(0,OY);drawHome();drawNewEmo();drawLoadFade();requestAnimationFrame(frame);return;}{const L=turnLeft();if(G.turn==='r'&&L!=null&&L<5000&&L>0){const s=Math.ceil(L/1000);if(s!==G.tickS){G.tickS=s;sfx('tick');}}else G.tickS=0;}drawBackdrop();ctx.translate(0,OY);drawBoard();drawDanger();drawReady();drawPieces();drawZap();drawBadges();drawArrows();drawBattle();ctx.save();if(battle.r&&!battle.done)camApply(1);drawParts();drawPoof();ctx.restore();drawVictim();drawOverlay();drawWaitTurn();drawPops();if(!G.over||T>G.overT)drawEmoteUI();drawSkip();drawOver();drawSetupUI();drawVsIntro();requestAnimationFrame(frame);}
+  ctx.setTransform(dpr,0,0,dpr,-OX*dpr,0);if(SCENE==='home'){ctx.translate(0,OY);drawHome();drawNewEmo();drawLoadFade();requestAnimationFrame(frame);return;}{const L=turnLeft();if(G.turn==='r'&&L!=null&&L<5000&&L>0){const s=Math.ceil(L/1000);if(s!==G.tickS){G.tickS=s;sfx('tick');}}else G.tickS=0;}drawBackdrop();ctx.translate(0,OY);drawBoard();drawDanger();drawReady();drawPieces();drawZap();drawBadges();drawArrows();drawBattle();ctx.save();if(battle.r&&!battle.done)camApply(1);drawParts();drawPoof();ctx.restore();drawVictim();drawOverlay();drawWaitTurn();drawPops();if(!G.over||T>G.overT)drawEmoteUI();drawSkip();drawOver();if(!(G.intro&&T-G.intro<VS_MS))drawSetupUI();drawVsIntro();requestAnimationFrame(frame);}
 
 // ================= THE GAME =================
 const HE={fire:'Fire',water:'Water',earth:'Earth'},BEATS={fire:'earth',earth:'water',water:'fire'},PROJ={fire:'v_fireball',water:'v_water',earth:'v_boulder'};
@@ -1335,7 +1335,9 @@ if(!SAVE.name||/^[A-Z][a-z]+(Wizard|Mage|Sage|Caster|Hood|Spell)\d+$/.test(SAVE.
 function friendArena(a){return Object.assign({},a,{entry:0,prize:0,friendly:1});}
 // the invite opens the app if it's installed (Android), otherwise the game in the browser
 function roomLink(code){return 'https://royolodev.github.io/tiny-elementals-play/join.html?room='+code;}
-function shareRoom(code){const text=`Play Tiny Elementals with me! Room code: ${code}`,url=roomLink(code);
+function shareRoom(code){const text=`Play Tiny Elementals with me! Room code: ${code}`;
+  if(PLAT==='poki'&&window.PokiSDK&&PokiSDK.shareableURL){PokiSDK.shareableURL({room:code}).then(u=>shareRoom2(text,u)).catch(()=>shareRoom2(text,''));return;}shareRoom2(text,roomLink(code));}
+function shareRoom2(text,url){
   if(navigator.share){navigator.share({text,url}).catch(()=>{});return;}
   try{navigator.clipboard.writeText(text+'\n'+url);toast('Code copied, send it to your friend');}catch(e){toast('Room code: '+code);}}
 async function startRoom(){if(!ONL.avail()){toast('Needs an internet connection');return;}const A=friendArena(ARENAS[SAVE.arena]);
@@ -1658,7 +1660,8 @@ const AUTH={user:null,busy:false,syncing:false,sb:null,tm:0,
 setTimeout(()=>AUTH.init(),300);setTimeout(()=>WAL.boot(),1200);
 // Android app: an invite link opens com.royolodev.tinyelementals://room/CODE
 if(PLAT==='android'){const onUrl=u=>{const m=/^com\.royolodev\.tinyelementals:\/\/room\/([A-Za-z0-9]{5})/.exec(u||'');if(m)setTimeout(()=>friendDlg(m[1].toUpperCase()),SCENE==='home'?100:2500);};
-  try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A){A.addListener('appUrlOpen',ev=>onUrl(ev&&ev.url));A.getLaunchUrl().then(r=>onUrl(r&&r.url)).catch(()=>{});}}catch(e){}}{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);}
+  try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A){A.addListener('appUrlOpen',ev=>onUrl(ev&&ev.url));A.getLaunchUrl().then(r=>onUrl(r&&r.url)).catch(()=>{});}}catch(e){}}{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);
+ if(PLAT==='poki')setTimeout(()=>{try{const r=(window.PokiSDK&&PokiSDK.getURLParam&&PokiSDK.getURLParam('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(r.length===5&&ONL.avail())friendDlg(r);}catch(e){}},2500);}
 // ---- coins live on the server (store builds). Poki keeps them in the local save.
 const WAL={ok:false,dead:false,
   on(){return PLAT!=='poki'&&AUTH.cfg()&&!this.dead;},
@@ -1743,7 +1746,8 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
 
 function adTag(x,y){ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle='#1a0640';ctx.lineWidth=2;rrect(x-16,y-12,32,24,6);ctx.fill();ctx.stroke();ctx.fillStyle='#2aa0ff';ctx.beginPath();ctx.moveTo(x-5,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x-5,y+7);ctx.closePath();ctx.fill();ctx.restore();}
 function playAd(kind,v){HOME.ad={t0:T,kind,v};if(kind!=='inter')SAVE.lastAd=clk();save();}
-function adReward(a){SAVE.lastAd=clk();
+function adReward(a){if(a&&a.kind==='inter')return; // forced ad breaks never give a reward
+  SAVE.lastAd=clk();
     if(WAL.on()&&a.kind!=='spin'){const k=a.kind||'coins';if(k==='coins')SAVE.adAt=clk()+20*60e3;
       Promise.resolve(WAL.lastFin).catch(()=>{}).then(()=>WAL.call('ad_reward',{kind:k,ref:'g'})).then(w=>{if(w.err){toast(k==='coins'?'Next free coins soon':/already/.test(w.err)?'Reward already collected':/nothing/.test(w.err)?'This prize can no longer be doubled':'Could not get the reward, try again');return;}
         if(k==='half')toast('+½ star for your chest!');else if(w.v){giveCoins(w.v,W/2,H/2,1);toast(k==='double'?`Prize doubled: +${w.v}!`:`+${w.v} coins!`);}});return;}
@@ -2051,8 +2055,7 @@ function drawVsIntro(){if(!G.intro)return;const t=T-G.intro;if(t>VS_MS){G.intro=
   const out=t>VS_MS-520?ease.in(Math.min(1,(t-(VS_MS-520))/520)):0,inA=ease.out(Math.min(1,t/380));
   ctx.save();ctx.globalAlpha=1-out;
   // backdrop: blue on top (opponent), red at the bottom (you)
-  const g=ctx.createLinearGradient(0,-OY,0,H+OY);g.addColorStop(0,'#3a1f9a');g.addColorStop(.48,'#4a1f86');g.addColorStop(.52,'#6a1f6a');g.addColorStop(1,'#a8281e');ctx.fillStyle=g;ctx.fillRect(OX,-OY,VW,H2);
-  ctx.globalAlpha=(1-out)*.08;ctx.fillStyle='#fff';for(let k=-3;k<VW/50+12;k++){const x=OX+k*50+((t/20)%50);ctx.beginPath();ctx.moveTo(x,-OY);ctx.lineTo(x+22,-OY);ctx.lineTo(x+22-H2*.5,H+OY);ctx.lineTo(x-H2*.5,H+OY);ctx.closePath();ctx.fill();}ctx.globalAlpha=1-out;
+  ctx.fillStyle='rgba(10,4,30,.35)';ctx.fillRect(OX,-OY,VW,H2);
   const banner=(y,dir,col,p,info,top)=>{const off=dir*(1-inA)*VW*1.1+dir*out*VW*1.1;ctx.save();ctx.translate(off,0);
     const bh=150,x0=OX-20,x1=OX+VW+20,sk=36;ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=18;
     const bg=ctx.createLinearGradient(0,y-bh/2,0,y+bh/2);bg.addColorStop(0,col[0]);bg.addColorStop(1,col[1]);ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(x0,y-bh/2+(top?0:sk));ctx.lineTo(x1,y-bh/2+(top?sk:0));ctx.lineTo(x1,y+bh/2+(top?sk:0));ctx.lineTo(x0,y+bh/2+(top?0:sk));ctx.closePath();ctx.fill();
