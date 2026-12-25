@@ -576,7 +576,7 @@ function battleStep(dt){if(combo.trap)return trapStep(dt);
     if(combo.a==='fire')for(let i=0;i<3;i++)emit({type:'flame',x:x-6+Math.random()*12,y:y-6+Math.random()*12,vx:-200-Math.random()*120,vy:(Math.random()-.5)*80,r:14+Math.random()*10,life:300});
     else if(combo.a==='water')for(let i=0;i<2;i++)emit({type:'drop',c:'#6cc4ff',x:x-20+Math.random()*20,y:y-10+Math.random()*20,vx:-150-Math.random()*100,vy:-40+Math.random()*60,g:500,r:4+Math.random()*3,life:420});
     else if(Math.random()<.5)emit({type:'smoke',c:'#b9a27a',x:x-30,y:y+Math.random()*20,vx:-60,vy:-10,r:8,grow:30,life:500});
-    if(u>=1){sfx('hit_'+combo.a);vox(e,'hurt');setTimeout(()=>{if(!G.over)vox(r,'laugh');},900);b.hit=q;flash=.45;flashP={x:e.x,y:FEET-215};shake=.4;banner={t:combo.txt,t0:T};e.item=null;e.expr='hurt';
+    if(u>=1){sfx('hit_'+combo.a);vox(e,'hurt');setTimeout(()=>{if(!G.over){vox(r,'laugh');const v=AU.voice;setTimeout(()=>{if(AU.voice&&AU.voice===v)voxStop();},battle.fast?350:800);}},battle.fast?250:900);b.hit=q;flash=.45;flashP={x:e.x,y:FEET-215};shake=.4;banner={t:combo.txt,t0:T};e.item=null;e.expr='hurt';
       const pc=combo.a==='fire'?['#ffd25a','#ff7a1a']:combo.a==='water'?['#8fd6ff','#3e9cf2']:['#c8b48a','#8b6a3c'];for(let i=0;i<36;i++){const a=Math.random()*Math.PI*2,v=150+Math.random()*420;emit({type:combo.a==='water'?'drop':'dot',c:pc[i%2],x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120,g:600,r:3+Math.random()*3,life:500+Math.random()*400});}
       if(combo.a==='earth')for(let i=0;i<16;i++){const a=-Math.PI*Math.random(),v=140+Math.random()*300;emit({type:'rock',c:['#7a5a32','#5f4526','#6a9a2a'][i%3],x:x+Math.random()*30,y:y+10,vx:Math.cos(a)*v+120,vy:Math.sin(a)*v,g:1000,r:6+Math.random()*7,vr:(Math.random()-.5)*12,life:1000});}}}
   if(b.thrown&&!b.hit){r.uN=lerp(r.uN,-1.2,.05);}
@@ -1060,7 +1060,7 @@ G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new ele
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
   b.tfb=null;b.tcol=null;b.choose=null;b.fb=null;b.hit=null;b.thrown=null;b.vEff=null;b.toss=null;r.expr=e.expr='calm';r.item=e.item=null;
   b.t=combo.tie?700+600+2300:700+600+1400;if(combo.tie){r.item=e.item=combo.a;}if(coin){G.coin={t0:T,w:W_.team};sfx('coinflip');}};
-function finishBattle(){
+function finishBattle(){voxStop();
   const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'){if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
   (G.pops=G.pops||[]).push({team:L_.team,t:T});
   if(combo.trap){L_.dead=true;L_.hide=true;W_.oy=0;W_.lift=0;trapFx=null;W_.rev=false;W_.seen=1;}
@@ -1254,7 +1254,9 @@ const SND_B64=["atk_earth", "atk_fire", "atk_water", "coins", "d_earth_flex", "d
 
 function vox(c,kind){if(!c||!SAVE.snd||!AU.ctx||!AU.buf)return;const skin=c.team==='r'?(SAVE.skin||'wiz'):(G.oppSkin||'wiz'),sorc=skin==='sorc';
  const key=kind==='laugh'?(sorc?'s_laugh':'w_laugh'):'v_'+(sorc?'sorc':'wiz')+'_'+kind;const bf=AU.buf[key];if(!bf)return;
- if(kind!=='eff'){try{if(AU.voice)AU.voice.stop();}catch(e){}}const src=AU.ctx.createBufferSource(),g=AU.ctx.createGain();src.buffer=bf;g.gain.value=kind==='laugh'?.4:.55;src.connect(g);g.connect(AU.sfx);src.start();AU.voice=src;}
+ if(kind!=='eff'){try{if(AU.voice)AU.voice.stop();}catch(e){}}const src=AU.ctx.createBufferSource(),g=AU.ctx.createGain();src.buffer=bf;g.gain.value=kind==='laugh'?.4:.55;src.connect(g);g.connect(AU.sfx);src.start();AU.voice=src;AU.voiceG=g;}
+// fade out the voice that is playing (e.g. the winner's laugh when the battle scene ends)
+function voxStop(){try{if(AU.voice&&AU.voiceG&&AU.ctx){const n=AU.ctx.currentTime;AU.voiceG.gain.setTargetAtTime(0,n,.06);const v=AU.voice;setTimeout(()=>{try{v.stop();}catch(e){}},400);AU.voice=null;}}catch(e){}}
 const EMO_SND={0:'w_laugh',1:'w_cry',2:'w_angry',3:[['w_wink',250]],4:'w_facepalm',5:'w_shock',6:'w_yawn',7:'w_think',8:[['fx_bucket',470]],9:'w_cough',10:[['fx_rocks',380],['w_ouch',1480]],11:'w_proud',12:'w_dizzy',13:'w_cheer',14:'w_sad',15:'w_whisper',40:'w_groan',16:'s_laugh',17:'s_cry',18:'s_angry',19:[['s_wink',250]],20:'s_facepalm',21:'s_shock',22:'s_yawn',23:'s_think',24:[['fx_bucket',470]],25:'s_cough',26:[['fx_rocks',380],['s_ouch',1480]],27:'s_proud',28:'s_dizzy',29:'s_cheer',30:'s_sad',31:'s_whisper',41:'s_impatient',32:[['d_fire_breath',0],['d_fire_laugh',700]],33:'d_water_cry',35:'d_snore',36:[['d_water_spit',0]],37:'d_water_aww',38:'d_earth_flex',39:'d_earth_hug',42:'fx_party'};
 function emoSound(e){if(!SAVE.snd)return;auInit();if(!AU.ctx||AU.ctx.state!=='running')return;const s=typeof e==='number'?EMO_SND[e]:null;if(!s){sfx('pop');return;}
  const L=typeof s==='string'?[[s,0]]:s;for(const [k,dl] of L)setTimeout(()=>{if(!smp(k))sfx('pop');},dl);}
