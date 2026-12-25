@@ -63,7 +63,7 @@ const ramp=(t,a,b,f=ease.inOut)=>f(cl((t-a)/(b-a),0,1));
 let T=0;
 // ---- loading screen (after the studio intro): sky, logo, two wizards playing catch, tips and a progress bar
 const LOAD={on:false,t0:0,shown:0,fade:0,doneAt:0,bootOk:false,realDone:false,started:false};
-const TIPS=['Fire burns Earth!','Water puts out Fire!','Earth soaks up Water!','Hide your flag where nobody looks.','The tornado catches any attacker.','A tie? Pick a new element fast!','Win games to fill your chest.'];
+const TIPS=['Fire burns Earth!','Water puts out Fire!','Earth soaks up Water!','Hide your flag where nobody looks.','The tornado catches any attacker.','A tie? Pick a new element fast!','Play 3 games to open a chest.'];
 function loadReal(){return 1-left/NIMG;}
 function drawLoad(a){const t=T;ctx.save();ctx.globalAlpha=a;
   ctx.fillStyle='#3a1a86';ctx.fillRect(OX,-OY,VW,H2);
@@ -1021,7 +1021,7 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}if(G.intro&&T-G.intro<
   if(!G.over&&emoteTap(x,y))return;
   // SKIP button during a battle plays the rest of it fast; ties and the coin toss are never skipped
   if(canSkip()&&Math.abs(x-SKB.x)<SKB.w/2+8&&Math.abs(y-SKB.y)<SKB.h/2+8){battle.fast=1;sfx('click');return;}
-  if(G.over){if(T>G.overT+1500&&!G.adUsed&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
+  if(G.over){if(T>G.overT+1500&&!G.adUsed&&G.paid>0&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
   if((G.phase==='play')&&!G.over&&battle.idle&&Math.abs(x-NEWB2.x)<NEWB2.w/2&&Math.abs(y-NEWB2.y)<NEWB2.h/2){goHome();return;}
   if(G.phase&&G.phase!=='play'){
     const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;if(hit(NEWB)){if(STAKE&&STAKE.online&&!ONL.on){SAVE.coins+=STAKE.entry;save();}walFinish('x');goHome();return;}if(hit(SHUFB)){shuffleOwn();return;}
@@ -1104,7 +1104,7 @@ function aiMove(){if(G.over)return;let best=null,bs=-1e9;const L=G.aiLvl||0,RND=
   if(!best){gameOver('r');return;}G.turn='b';doMove(best.p,best.m.r,best.m.c);}
 function gameOver(team){if(team==='d'){gameDraw();return;}pokiEv('gameplayStop');sfx(team==='r'?'victory':'defeat');if(Math.random()<.6)setTimeout(()=>{const sc=G.oppSkin==='sorc'?16:0;sendEmote('b',team==='r'?(Math.random()<.5?'Well played!':sc+1):(Math.random()<.5?'Good game!':sc));},500);settleMatch(team==='r');G.paid=team==='r'?(STAKE&&STAKE.online?STAKE.prize:CPU_REWARD):0;G.over=team;G.overT=T+900;G.conf=[];G.landed=0;G.busy=true;banner={t:team==='r'?'You win!':'You lose',t0:T};
   pieces.forEach(p=>{p.react={t0:T+Math.random()*400,k:p.team===team?'cheer':'flinch'};p.rev=true;});}
-function gameDraw(){walFinish('d');pokiEv('gameplayStop');sfx('tie');quest('play');SAVE.games++;SAVE.since=SAVE.since||Date.now();const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:0,dr:1,o:G.oppName||'Computer',ar:THEME,d,xp:10,on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);SAVE.xp+=10;SAVE.cw=Math.min(6,(SAVE.cw||0)+1);
+function gameDraw(){walFinish('d');/*chest*/pokiEv('gameplayStop');sfx('tie');quest('play');SAVE.games++;SAVE.since=SAVE.since||Date.now();const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:0,dr:1,o:G.oppName||'Computer',ar:THEME,d,xp:10,on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);SAVE.xp+=10;SAVE.cw=Math.min(6,(SAVE.cw||0)+2);
   if(on){SAVE.onl++;SAVE.coins+=STAKE.entry||0;}save();G.paid=on?(STAKE.entry||0):0;G.over='d';G.overT=T+900;G.conf=[];G.landed=0;G.busy=true;banner={t:'Draw!',t0:T};pieces.forEach(p=>{p.rev=true;});}
 const GHV={};function drawSetupUI(){let anyH=false;const btn=(b,txt,main,off)=>{const on=G.mx!=null&&Math.abs(G.mx-b.x)<b.w/2&&Math.abs(G.my-b.y)<b.h/2;if(on)anyH=true;GHV[txt]=(GHV[txt]||0)+((on?1:0)-(GHV[txt]||0))*.25;const k=1+.08*GHV[txt];ctx.save();ctx.translate(b.x,b.y);ctx.scale(k,k);ctx.translate(-b.x,-b.y);const g=ctx.createLinearGradient(0,b.y-b.h/2,0,b.y+b.h/2);g.addColorStop(0,main?'#ffe48a':'#3a4a6e');g.addColorStop(1,main?'#e0a52a':'#232f4a');
   ctx.fillStyle=g;ctx.strokeStyle='#2a1a08';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h,12);ctx.fill();ctx.stroke();
@@ -1168,7 +1168,7 @@ function drawOver(){if(!G.over)return;const win=G.over==='r',t=T-G.overT;if(t<0)
   // play again button pops in
   if(t>1500){const k=ease.back(Math.min(1,(t-1500)/350)),b=PLAYB,p=1+.04*Math.sin(t/220);ctx.save();ctx.translate(b.x,b.y);ctx.scale(k*p,k*p);const bg=ctx.createLinearGradient(0,-b.h/2,0,b.h/2);bg.addColorStop(0,'#ffe48a');bg.addColorStop(1,'#e0a52a');ctx.fillStyle=bg;ctx.strokeStyle='#2a1a08';ctx.lineWidth=4;rrect(-b.w/2,-b.h/2,b.w,b.h,18);ctx.fill();ctx.stroke();
     ctx.fillStyle='#3a1e00';ctx.font='30px "Lilita One",Arial';ctx.textAlign='center';ctx.fillText('Continue',0,10);ctx.restore();
-    if(!G.adUsed){const k3=ease.back(Math.min(1,(t-1900)/350));if(k3>0){ctx.save();ctx.translate(ADB.x,ADB.y);ctx.scale(k3,k3);ctx.translate(-ADB.x,-ADB.y);chunky(ADB,G.paid?'WATCH: x2 PRIZE':'WATCH: +0.5 STAR',null,['#8ce05a','#3aa01e','#1c5a0a','#123a06']);adTag(ADB.x-ADB.w/2+26,ADB.y);ctx.restore();}}
+    if(!G.adUsed&&G.paid>0){const k3=ease.back(Math.min(1,(t-1900)/350));if(k3>0){ctx.save();ctx.translate(ADB.x,ADB.y);ctx.scale(k3,k3);ctx.translate(-ADB.x,-ADB.y);chunky(ADB,G.paid?'WATCH: x2 PRIZE':'WATCH: +0.5 STAR',null,['#8ce05a','#3aa01e','#1c5a0a','#123a06']);adTag(ADB.x-ADB.w/2+26,ADB.y);ctx.restore();}}
     if(G.paid){const k2=ease.back(Math.min(1,(t-1700)/400));if(k2>0){ctx.save();ctx.translate(W/2,PLAYB.y-138);ctx.scale(k2,k2);ctx.font='34px "Lilita One",Arial';const tw=ctx.measureText('+'+G.paid.toLocaleString('en-US')).width;coin(-tw/2-14,-11,17);outlined('+'+G.paid.toLocaleString('en-US'),14,0,'34px "Lilita One",Arial','#ffe066','#2a1606',7);ctx.restore();}}}}
 cv.addEventListener('pointermove',ev=>{if(SCENE==='home'){const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*VW+OX,y=(ev.clientY-r.top)/r.height*H2-OY;HOME.mx=x;HOME.my=y;const h=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;const busy=HOME.wheel||HOME.mm||HOME.qopen||HOME.panel;HOME.hov=busy?null:h(HB.chest)?'chest':h(HB.gift)?'wheel':null;const ny=homeY.nav();HOME.hb=busy?null:h(HB.play)?'play':h(HB.cpu)?'cpu':y>ny-24?'nav'+Math.floor((x-OX)/(VW/NAV.length)):null;cv.style.cursor=HOME.hov||HOME.hb||HOME.anyHover||h(HB.play)||h(HB.cpu)||h(HB.left)||h(HB.right)?'pointer':'default';return;}{const r=cv.getBoundingClientRect();G.mx=(ev.clientX-r.left)/r.width*VW+OX;G.my=(ev.clientY-r.top)/r.height*H2-OY;}if(!G.phase||G.phase==='play'){G.hover=null;return;}const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*VW+OX,y=(ev.clientY-r.top)/r.height*H2-OY,p=pieceAt(Math.floor((y-BY)/CELL),Math.floor((x-BX)/CELL));G.hover=p&&p.team==='r'&&p.item!=='flag'?p:(G.phase==='flag'&&p&&p.team==='r'?p:null);});
 cv.addEventListener('pointerleave',()=>{G.hover=null;G.mx=null;});
@@ -1954,7 +1954,7 @@ function drawBattlePage(lv,ty,ny,A){
    for(let i=0;i<ARENAS.length;i++){ctx.fillStyle=i===SAVE.arena?'#ffd23a':'rgba(255,255,255,.45)';ctx.strokeStyle='rgba(58,20,80,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2-27+i*18,b.y+178,i===SAVE.arena?7:5,0,7);ctx.fill();ctx.stroke();}}
   // --- chest (left) and wheel (right) resting on clouds
   {HOME.hc=(HOME.hc||0)+((HOME.hov==='chest'?1:0)-(HOME.hc||0))*.2;HOME.hw=(HOME.hw||0)+((HOME.hov==='wheel'?1:0)-(HOME.hw||0))*.2;
-   const c=HB.chest,hc=HOME.hc,bob=Math.sin(T/700)*5,ready=SAVE.cw>=6,wig=(ready&&(T%2600)<420?Math.sin(T/35)*.12:0)+hc*Math.sin(T/70)*.06;
+   const c=HB.chest,hc=HOME.hc,bob=Math.sin(T/700)*5,ready=SAVE.cw>=6&&SAVE.chestDay!==dayKey(),wig=(ready&&(T%2600)<420?Math.sin(T/35)*.12:0)+hc*Math.sin(T/70)*.06;
    sprite('u_cloud_back',c.x,c.y+18+bob*.6,190);
    const hop=hc*Math.abs(Math.sin(T/160))*7;
    ctx.save();ctx.translate(c.x,c.y-6+bob-hop);ctx.rotate(wig);ctx.scale(1+.1*hc,1+.1*hc);if(ready||hc>.05){const g=ctx.createRadialGradient(0,0,8,0,0,74);g.addColorStop(0,`rgba(255,230,120,${ready?.75:.5*hc})`);g.addColorStop(1,'rgba(255,230,120,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,74,0,7);ctx.fill();}
@@ -1963,6 +1963,7 @@ function drawBattlePage(lv,ty,ny,A){
    // progress: three star slots
    const py=c.y+86+bob*.6;ctx.save();ctx.fillStyle='rgba(58,20,90,.85)';ctx.strokeStyle='#ffd23a';ctx.lineWidth=2.5;rrect(c.x-56,py-18,112,36,18);ctx.fill();ctx.stroke();ctx.restore();
    if(ready){outlined('OPEN!',c.x,py+8,'23px "Lilita One",Arial','#ffe066','#2a0a50',5);}
+    else if(SAVE.cw>=6){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),l=Math.ceil((m-n)/1000),p2=v=>String(v).padStart(2,'0');outlined(`${p2(Math.floor(l/3600))}:${p2(Math.floor(l%3600/60))}:${p2(l%60)}`,c.x,py+7,'19px "Lilita One",Arial','#fff','#2a0a50',4);}
    else for(let i=0;i<3;i++){const sx=c.x-32+i*32,v=SAVE.cw-i*2;star(sx,py,12,'rgba(20,6,40,.6)','rgba(255,255,255,.35)',2);if(v>0){ctx.save();if(v===1){ctx.beginPath();ctx.rect(sx-14,py-14,14,28);ctx.clip();}const g=ctx.createRadialGradient(sx,py,1,sx,py,18);g.addColorStop(0,'rgba(255,220,90,.7)');g.addColorStop(1,'rgba(255,220,90,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,py,18,0,7);ctx.fill();star(sx,py,13,'#ffd23a','#7a3400',3);ctx.restore();}}
    const g=HB.gift,hw=HOME.hw,b2=Math.sin(T/700+1.5)*5,now=clk(),sr=now>=SAVE.spinAt;
    sprite('u_cloud_back',g.x,g.y+18+b2*.6,190);
@@ -2013,8 +2014,8 @@ function homeTap(x,y){layoutHome();const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(
   if(hit(HB.coins)){goTab(0);return;}
   if(curTab()!==TAB_BATTLE){{const ty=homeY.top();if(x<OX+260&&Math.abs(y-(ty+34))<36){HOME.panel={type:'profile',t0:T};return;}}pageTap(x,y);return;}
   const A=ARENAS[SAVE.arena];
-  if(hit(HB.chest)){press(HB.chest);if(SAVE.cw>=6&&WAL.on()){if(HOME.chestBusy)return;HOME.chestBusy=1;WAL.call('open_chest').then(w=>{HOME.chestBusy=0;if(w.err||!w.v){toast('Could not open the chest, try again');return;}quest('chest');giveCoins(w.v,HB.chest.x,HB.chest.y,1);toast(`Chest opened: +${w.v} coins!`);});}
-    else if(SAVE.cw>=6){const v=100+Math.round(Math.random()*5)*10;SAVE.cw=0;quest('chest');giveCoins(v,HB.chest.x,HB.chest.y);toast(`Chest opened: +${v} coins!`);}else toast('Win games to fill the stars (a loss gives half a star)');return;}
+  if(hit(HB.chest)){press(HB.chest);if(SAVE.cw>=6&&SAVE.chestDay===dayKey()){toast('One chest a day: open the next one tomorrow');return;}if(SAVE.cw>=6&&WAL.on()){if(HOME.chestBusy)return;HOME.chestBusy=1;WAL.call('open_chest',{day:dayKey()}).then(w=>{HOME.chestBusy=0;if(w.err&&/today/.test(w.err)){SAVE.chestDay=dayKey();save();toast('One chest a day: open the next one tomorrow');return;}if(w.err||!w.v){toast('Could not open the chest, try again');return;}SAVE.chestDay=dayKey();save();quest('chest');giveCoins(w.v,HB.chest.x,HB.chest.y,1);toast(`Chest opened: +${w.v} coins!`);});}
+    else if(SAVE.cw>=6){const v=100+Math.round(Math.random()*5)*10;SAVE.cw=0;SAVE.chestDay=dayKey();quest('chest');giveCoins(v,HB.chest.x,HB.chest.y);toast(`Chest opened: +${v} coins!`);}else toast('Play 3 games to fill the stars and open a chest (one chest a day)');return;}
   if(hit(HB.gift)){if(clk()>=SAVE.spinAt)spinWheel();else toast('Next free spin is on the way');return;}
   {const ty=homeY.top();if(x<OX+260&&Math.abs(y-(ty+34))<36){HOME.panel={type:'profile',t0:T};return;}}
   if(hit(HB.left)){press(HB.left);if(SAVE.arena>0){SAVE.arena--;HOME.slide=-140;save();}return;}
@@ -2082,7 +2083,7 @@ function walFinish(res){if(!WAL.on()||!STAKE)return;if(STAKE.real){setTimeout(()
   // the game id may still be on its way from cpu_start: wait for it, so the result (and rewards that depend on it) are counted
   WAL.lastFin=st.g?go(st.g):new Promise(r=>{let n=0;const iv=setInterval(()=>{if(st.g||++n>40){clearInterval(iv);r(go(st.g));}},150);});st.done=1;}
 function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;save();return;}walFinish(win?'w':'l');quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(pieces.filter(p=>p.team==='r'&&!p.dead&&p.item!=='flag'&&p.item!=='air').length>=10)quest('clean');}SAVE.games++;SAVE.since=SAVE.since||Date.now();{const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:win?1:0,o:G.oppName||'Computer',ar:THEME,d,xp:win?(on?40:20):(on?15:8),on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);}
-  SAVE.cw=Math.min(6,(SAVE.cw||0)+(win?2:1));if(win)SAVE.wins++;SAVE.stk=win?(SAVE.stk||0)+1:0;SAVE.bstk=Math.max(SAVE.bstk||0,SAVE.stk);SAVE.xp+=win?(STAKE&&STAKE.online?40:20):(STAKE&&STAKE.online?15:8);
+  SAVE.cw=Math.min(6,(SAVE.cw||0)+2);if(win)SAVE.wins++;SAVE.stk=win?(SAVE.stk||0)+1:0;SAVE.bstk=Math.max(SAVE.bstk||0,SAVE.stk);SAVE.xp+=win?(STAKE&&STAKE.online?40:20):(STAKE&&STAKE.online?15:8);
   if(STAKE&&STAKE.online){SAVE.onl++;if(win){SAVE.onw++;quest('online');SAVE.coins+=STAKE.prize;SAVE.tr+=30;}else SAVE.tr=Math.max(0,SAVE.tr-15);SAVE.best=Math.max(SAVE.best,SAVE.tr);}
   else if(win){quest('cpu');SAVE.coins+=CPU_REWARD;}save();}
 const CPU_REWARD=15;
