@@ -22,7 +22,7 @@ button.on{background:#f5d98a;color:#2a2416}
 p{font-size:14px;opacity:.85;text-align:center;margin:10px 0 0;line-height:1.5}
 </style></head><body><div class="wrap">
 <canvas id="c"></canvas><canvas id="intro"></canvas>
-<div id="load"><div class="bar" style="opacity:.6"><i id="loadbar"></i></div></div>
+<div id="load"></div>
 </div>
 <script>window.TE={"plat": "poki"};</script>
 <script>
@@ -99,9 +99,9 @@ function drawLoad(a){const t=T;ctx.save();ctx.globalAlpha=a;
   ctx.restore();}
 function loadLoop(now){if(LOAD.started)return;T=now;
   if(!LOAD.on&&LOAD.bootOk&&!INTRO_ON){LOAD.on=true;LOAD.t0=now;const L=document.getElementById('load');if(L){L.style.opacity='0';setTimeout(()=>L.remove(),400);}}
-  if(LOAD.on){const tg=(now-LOAD.t0)/(PLAT==='poki'?900:2000),target=Math.min(loadReal(),tg<1?ease.inOut(Math.min(1,tg)):1);LOAD.shown+=(target-LOAD.shown)*.18;if(target>=1&&LOAD.shown>.995){LOAD.shown=1;if(!LOAD.doneAt)LOAD.doneAt=now;}
+  if(LOAD.on){const tg=(now-LOAD.t0)/(PLAT==='poki'?1500:3500),target=Math.min(loadReal(),tg<1?ease.inOut(Math.min(1,tg)):1);LOAD.shown+=(target-LOAD.shown)*.18;if(target>=1&&LOAD.shown>.995){LOAD.shown=1;if(!LOAD.doneAt)LOAD.doneAt=now;}
     ctx.setTransform(dpr,0,0,dpr,-OX*dpr,0);ctx.clearRect(OX,0,VW,H2);ctx.translate(0,OY);drawLoad(1);
-    if(LOAD.doneAt&&now-LOAD.doneAt>260&&LOAD.realDone){LOAD.started=true;LOAD.fade=now;start();return;}}
+    if(LOAD.doneAt&&now-LOAD.doneAt>260&&LOAD.realDone){LOAD.started=true;start();return;}}
   requestAnimationFrame(loadLoop);}
 function drawLoadFade(){if(!LOAD.fade)return;const k=1-(performance.now()-LOAD.fade)/450;if(k<=0){LOAD.fade=0;return;}drawLoad(k);}
 
@@ -1268,7 +1268,7 @@ function sfx(k){if(!SAVE.snd)return;auInit();const c=AU.ctx;if(!c||c.state!=='ru
  switch(k){
   case 'tap':CLICKS.wood(c,AU.sfx,t,AU.noiseBuf);break;
   case 'select':CLICKS.sel1(c,AU.sfx,t,AU.noiseBuf);break;case 'settrap':CLICKS.trap1(c,AU.sfx,t,AU.noiseBuf);break;
-  case 'swoosh':noise(t,.26,.32,'bandpass',380,2800,.8);noise(t+.03,.22,.12,'highpass',2200,6000,.6);noise(t+.12,.18,.14,'bandpass',2400,700,.9);break;
+  case 'swoosh':noise(t,.26,.5,'bandpass',380,2800,.8);noise(t+.03,.22,.2,'highpass',2200,6000,.6);noise(t+.12,.18,.22,'bandpass',2400,700,.9);break;
   case 'hop':noise(t,.16,.25,'bandpass',600,1500,1.2);tone(300,t,.12,'sine',.15,null,520);break;
   case 'land':noise(t,.1,.3,'lowpass',500,200,.8);tone(140,t,.12,'sine',.3,null,80);break;
   case 'clash':noise(t,.25,.45,'bandpass',1800,600,.9);tone(220,t,.25,'square',.12,null,110);break;
@@ -1293,7 +1293,7 @@ const MUS={home:{bpm:92,lead:[0,4,7,9, 7,4,2,4, 0,4,7,12, 11,7,9,7],bass:[0,0,5,
  battle:{bpm:118,lead:[0,3,7,3, 10,7,3,7, 0,3,8,3, 7,5,3,2],bass:[0,0,8,8,5,5,7,7],root:52}};
 const mf=n=>440*Math.pow(2,(n-69)/12);
 function musTick(){const c=AU.ctx;if(!c)return;const on=SAVE.mus&&c.state==='running'&&!INTRO_ON,home=on&&SCENE==='home',bat=on&&SCENE!=='home',now=c.currentTime;
-  AU.mH.gain.setTargetAtTime(home?.5:0,now,.5);AU.mB.gain.setTargetAtTime(bat?.28:0,now,.5);
+  AU.mH.gain.setTargetAtTime(home?.26:0,now,.5);AU.mB.gain.setTargetAtTime(bat?.28:0,now,.5);
   const lane=(on,key,bus,tune)=>{const E=key+'End',Gk=key+'G';if(on){if(!AU[Gk]){AU[Gk]=c.createGain();AU[Gk].connect(bus);AU[E]=now+.2;}if(AU[E]-now<3)AU[E]+=TUNES[tune](c,AU[Gk],AU[E],AU.noiseBuf);}
     else if(AU[Gk]){const g=AU[Gk];g.gain.setTargetAtTime(0,now,.25);setTimeout(()=>{try{g.disconnect();}catch(e){}},2500);AU[Gk]=null;AU[E]=0;}};
   const hb=AU.buf&&AU.buf.m_home;
