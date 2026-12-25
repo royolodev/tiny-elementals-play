@@ -35,11 +35,10 @@ function pokiEv(n){try{if(PLAT==='poki'&&window.PokiSDK)PokiSDK[n]();}catch(e){}
 if(PLAT==='poki'&&window.PokiSDK){try{PokiSDK.init().catch(()=>{});}catch(e){}}
 const W=720,H=900,COLS=7,ROWS=6,CELL=86,BX=(W-COLS*CELL)/2,BY=184;
 const cv=document.getElementById('c'),mctx=cv.getContext('2d');let ctx=mctx;const oc=document.createElement('canvas'),octx=oc.getContext('2d');
-const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); // iPhones: smaller canvas, much faster
 let dpr=1,H2=900,OY=0,OX=0,VW=720,BTNS=false;function fit(){const box=cv.parentElement.getBoundingClientRect(),vw=box.width||innerWidth,vh=box.height||innerHeight;
   VW=vw/vh<.75?660:720;OX=(W-VW)/2;  // on phones, crop the empty side margins so everything is drawn ~10% bigger
   H2=Math.round(Math.max(900,Math.min(1700,VW*vh/vw)));OY=(H2-900)/2;const dw=Math.min(vw,vh*VW/H2);
-  dpr=Math.min(IOS?2:3,window.devicePixelRatio||1)*dw/VW;const nw=Math.round(VW*dpr),nh=Math.round(H2*dpr);if(cv.width!==nw||cv.height!==nh){cv.width=oc.width=nw;cv.height=oc.height=nh;}cv.style.width=dw+'px';cv.style.height=(dw*H2/VW)+'px';
+  dpr=Math.min(2,window.devicePixelRatio||1)*dw/VW;const nw=Math.round(VW*dpr),nh=Math.round(H2*dpr);if(cv.width!==nw||cv.height!==nh){cv.width=oc.width=nw;cv.height=oc.height=nh;}cv.style.width=dw+'px';cv.style.height=(dw*H2/VW)+'px';
   if(BTNS){REDO.y=SHUFB.y=NEWB.y=790;NEWB2.y=781;}}
 fit();let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fit,120);});addEventListener('orientationchange',()=>setTimeout(fit,200));
 const IMG={},SS={};const keys=Object.keys(SRC).filter(k=>!k.startsWith('_s_'));let left=keys.length;
@@ -1678,7 +1677,7 @@ const WAL={ok:false,dead:false,
   async call(fn,args){try{await this.ensure();const w=await ONL.rpc(fn,args||{});this.set(w);return w||{};}catch(e){return{err:(e&&e.message)||'offline'};}},
   refresh(){if(this.on()){this.ok=false;this.call('my_wallet');}}};
 // ---- real online play (Supabase): the server owns the board; every move/battle is animated from server events
-const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,
+const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,
   avail(){return PLAT!=='poki'&&AUTH.cfg();},
   // my side is always drawn at the bottom: blue players see the board turned around
   L(r,c){return this.team==='b'?{r:5-r,c:6-c}:{r,c};},
@@ -1696,7 +1695,7 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
   async joinRoom(code){try{await this.auth();this.reset();const id=await this.rpc('join_room',{code});this.m=id;
       const {data}=await AUTH.sb.from('matches').select('arena').eq('id',id).maybeSingle();this.arena=ARENAS.find(a=>a.theme===(data&&data.arena))||ARENAS[0];this.listen();await this.fetch();return true;}
     catch(e){this.reset();return /not found|own room/.test((e&&e.message)||'')?'nf':'err';}},
-  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{opp:null,evKey:'',on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false});},
+  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{opp:null,evKey:'',evN:0,seen:new Set(),on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false});},
   listen(){const sb=AUTH.sb;this.ch=sb.channel('m:'+this.m).on('postgres_changes',{event:'UPDATE',schema:'public',table:'matches',filter:'id=eq.'+this.m},pl=>this.row(pl.new))
       .on('broadcast',{event:'emo'},pl=>{if(this.on&&pl.payload)sendEmote('b',pl.payload.e);}).subscribe();
     clearInterval(this.poll);this.poll=setInterval(()=>this.fetch(),2500);},
@@ -1708,7 +1707,10 @@ const ONL={on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,jo
       AUTH.sb.from('profiles').select('name,trophies,wins,skin').eq('user_id',opp).maybeSingle().then(({data})=>{this.oppName=(data&&data.name)||'Opponent';this.opp=data?{tr:data.trophies|0,w:data.wins|0,skin:data.skin==='sorc'?'sorc':'wiz'}:null;if(HOME.mm&&HOME.mm.real){HOME.mm.name=this.oppName;HOME.mm.found=T;}},()=>{this.oppName='Opponent';if(HOME.mm)HOME.mm.found=T;});}
     if(!this.on)return;
     if(R.status==='play'&&G.phase!=='play'&&this.waitArmy){this.waitArmy=false;G.phase='play';G.started=true;G.turn=this.lt(R.turn);G.turnT=T;this.turnAt=Date.now();G.busy=false;toastGame(G.turn==='r'?'You go first!':'Opponent goes first');return;}
-    const ev=R.last_event,ek=JSON.stringify(ev)+'|'+R.turn_started;if(ev&&ek!==this.evKey&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;this.q.push({ev,status:R.status,turn:R.turn});}
+    const ev=R.last_event,ek=JSON.stringify(ev)+'|'+R.turn_started;
+    // never replay an older update: live updates can arrive after a newer answer from the server
+    const n=ev&&ev.n!=null?+ev.n:null,old=n!=null?n<=(this.evN||0):this.seen.has(ek);
+    if(ev&&!old&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;if(n!=null)this.evN=n;this.seen.add(ek);this.q.push({ev,status:R.status,turn:R.turn});}
     if(R.status==='over')this.q.push({over:R.winner});},
   // build the local board so each piece knows its server id
   begin(){this.on=true;for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
