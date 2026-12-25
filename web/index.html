@@ -1032,7 +1032,9 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}
   const p=pieceAt(r,c);
   if(G.sel&&G.moves.some(m=>m.r===r&&m.c===c)){const s=G.sel;G.sel=null;G.moves=[];doMove(s,r,c);return;}
   if(p&&p.team==='r'){const m=legal(p);G.sel=m.length?p:null;G.moves=m;if(m.length)sfx('select');if(!m.length)p.react={t0:T,k:'flinch'};}else{G.sel=null;G.moves=[];}}
-function doMove(p,r,c,fromServer){if(ONL.on&&!fromServer){ONL.send(p,r,c);return;}if(p.team==='r')p.moved=1;sfx('hop');G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
+// a short voice on every step: sorceresses use the female voices, wizards the male ones
+let _stepV='';function stepVoice(p){const f=(p.team==='b'?G.oppSkin:SAVE.skin)==='sorc',o=[1,2,3].map(i=>'step_'+(f?'f':'m')+i).filter(k=>k!==_stepV),k=o[Math.floor(Math.random()*o.length)];_stepV=k;sfx(k);}
+function doMove(p,r,c,fromServer){if(ONL.on&&!fromServer){ONL.send(p,r,c);return;}if(p.team==='r')p.moved=1;sfx('hop');stepVoice(p);G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
   for(const q of pieces)if(q!==p&&q.team===p.team&&q.bn){q.bn=0;q.pr=q.pc=null;}
   const zap=!tgt&&isDanger(p,r,c);if(zap){p.bn=0;p.pr=p.pc=null;G.quiet=0;}else if(!tgt){p.bn=(r===p.pr&&c===p.pc)?(p.bn||0)+1:1;p.pr=p.r;p.pc=p.c;G.quiet=(G.quiet||0)+1;}else{p.bn=0;p.pr=p.pc=null;G.quiet=0;}
   G.anim={p,t0:T,dur:tgt?620:620,att:!!tgt,dr:tgt?dr*.85:dr,dc:tgt?dc*.85:dc,done:()=>{if(!tgt){p.r=r;p.c=c;p.ox=p.oy=0;if(zap)startZap(p);else endTurn();}else clash(p,tgt);}};p._dust=0;}
@@ -1247,7 +1249,7 @@ CLICKS.trap1=function(c,out,t,nb){// placing the tornado trap: short swirl of wi
   const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=nb;f.type='bandpass';f.Q.value=3;f.frequency.setValueAtTime(400,t);f.frequency.exponentialRampToValueAtTime(1800,t+.3);f.frequency.exponentialRampToValueAtTime(600,t+.55);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.4,t+.1);g.gain.exponentialRampToValueAtTime(.0005,t+.6);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+.65);
   au_bell(c,out,t+.05,mf2(86),.06);};
 
-const SND_B64=["atk_earth", "atk_fire", "atk_water", "coins", "d_earth_flex", "d_earth_hug", "d_fire_breath", "d_fire_laugh", "d_snore", "d_water_aww", "d_water_cry", "d_water_spit", "defeat", "flag", "fx_bucket", "fx_party", "fx_rocks", "hit_earth", "hit_fire", "hit_water", "m_home", "reward", "s_angry", "s_cheer", "s_cough", "s_cry", "s_dizzy", "s_facepalm", "s_impatient", "s_laugh", "s_ouch", "s_proud", "s_sad", "s_shock", "s_think", "s_whisper", "s_wink", "s_yawn", "tie", "tornado", "v_sorc_eff", "v_sorc_hurt", "v_wiz_eff", "v_wiz_hurt", "victory", "w_angry", "w_cheer", "w_cough", "w_cry", "w_dizzy", "w_facepalm", "w_groan", "w_laugh", "w_ouch", "w_proud", "w_sad", "w_shock", "w_think", "w_whisper", "w_wink", "w_yawn"];
+const SND_B64=["atk_earth", "atk_fire", "atk_water", "coins", "d_earth_flex", "d_earth_hug", "d_fire_breath", "d_fire_laugh", "d_snore", "d_water_aww", "d_water_cry", "d_water_spit", "defeat", "flag", "fx_bucket", "fx_party", "fx_rocks", "hit_earth", "hit_fire", "hit_water", "m_home", "reward", "s_angry", "s_cheer", "s_cough", "s_cry", "s_dizzy", "s_facepalm", "s_impatient", "s_laugh", "s_ouch", "s_proud", "s_sad", "s_shock", "s_think", "s_whisper", "s_wink", "s_yawn", "tie", "tornado", "v_sorc_eff", "v_sorc_hurt", "v_wiz_eff", "v_wiz_hurt", "victory", "w_angry", "w_cheer", "w_cough", "w_cry", "w_dizzy", "w_facepalm", "w_groan", "w_laugh", "w_ouch", "w_proud", "w_sad", "w_shock", "w_think", "w_whisper", "w_wink", "w_yawn", "step_f1", "step_f2", "step_f3", "step_m1", "step_m2", "step_m3"];
 
 
 function vox(c,kind){if(!c||!SAVE.snd||!AU.ctx||!AU.buf)return;const skin=c.team==='r'?(SAVE.skin||'wiz'):(G.oppSkin||'wiz'),sorc=skin==='sorc';
