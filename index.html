@@ -1275,7 +1275,8 @@ function tone(f,t0,dur,type,vol,dest,f2,att){const c=AU.ctx,o=c.createOscillator
   const a=att||.008;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+a);g.gain.exponentialRampToValueAtTime(.0008,t0+dur);o.connect(g);g.connect(dest||AU.sfx);o.start(t0);o.stop(t0+dur+.05);}
 function noise(t0,dur,vol,fType,f,f2,q){const c=AU.ctx,s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=AU.noiseBuf;fl.type=fType||'bandpass';fl.frequency.setValueAtTime(f||1000,t0);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t0+dur);fl.Q.value=q||1;
   g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(.0008,t0+dur);s.connect(fl);fl.connect(g);g.connect(AU.sfx);s.start(t0,Math.random()*.5);s.stop(t0+dur+.05);}
-function vibe(ms){try{if(SAVE.vib&&navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
+// phone vibration: the Android app uses the system haptics; browsers use navigator.vibrate (Android Chrome only, not iPhone or inside frames)
+function vibe(ms){if(!SAVE.vib)return;try{const H=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Haptics;if(H){H.vibrate({duration:ms});return;}if(navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
 const SFX_LAST={};
 function sfx(k){if(!SAVE.snd)return;auInit();const c=AU.ctx;if(!c||c.state!=='running')return;const now=c.currentTime;if(SFX_LAST[k]&&now-SFX_LAST[k]<.04)return;SFX_LAST[k]=now;const t=now+.01;
  if(AU.buf&&AU.buf[k]){smp(k);if(k.startsWith('hit_'))vibe(60);if(k==='tornado')vibe(120);return;}
@@ -1330,7 +1331,8 @@ if(SAVE.arena>=ARENAS.length)SAVE.arena=0;if(!SAVE.cwh){SAVE.cw=Math.min(6,(SAVE
 const NICKS=['Ember','Splash','Pebble','Blaze','Tide','Moss','Spark','Ripple','Boulder','Flicker','Drizzle','Rocky'],NICK2=['Wizard','Mage','Sage','Caster','Hood','Spell'];
 if(!SAVE.name||/^[A-Z][a-z]+(Wizard|Mage|Sage|Caster|Hood|Spell)\d+$/.test(SAVE.name)){SAVE.name='Guest-'+(1000+Math.random()*9000|0);}
 function friendArena(a){return Object.assign({},a,{entry:0,prize:0,friendly:1});}
-function roomLink(code){return location.href.split('#')[0].split('?')[0]+'?room='+code;}
+// the invite opens the app if it's installed (Android), otherwise the game in the browser
+function roomLink(code){return 'https://royolodev.github.io/tiny-elementals-play/join.html?room='+code;}
 function shareRoom(code){const text=`Play Tiny Elementals with me! Room code: ${code}`,url=roomLink(code);
   if(navigator.share){navigator.share({text,url}).catch(()=>{});return;}
   try{navigator.clipboard.writeText(text+'\n'+url);toast('Code copied, send it to your friend');}catch(e){toast('Room code: '+code);}}
@@ -1586,7 +1588,13 @@ function drawPanelInner(P,w){
 }
 const ARENA_N={garden:'Garden',earth:'Earth Peak',water:'Water Lagoon',fire:'Fire Volcano',sky:'Sky Kingdom'};
 function lvTitle(l){return l>=35?'Grand Sorcerer':l>=20?'Archmage':l>=10?'Elementalist':l>=5?'Adept':'Apprentice';}
-function rankList(tab){const wk=Math.floor(dayKey()/7),mo=new Date().getFullYear()*12+new Date().getMonth();let sd=(tab==='week'?wk*31+7:tab==='month'?mo*17+3:991)%233280;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+// real players from the server (cached a minute), topped up with made-up players while there are few
+const RANKS={};function rankFetch(tab){if(!WAL.on()||!WAL.ok)return;const R=RANKS[tab];if(R&&(R.busy||Date.now()-R.at<60000))return;RANKS[tab]=Object.assign(R||{},{busy:1});
+  ONL.rpc('leaderboard_v2',{period:tab}).then(d=>{RANKS[tab]={at:Date.now(),list:(d&&d.list)||[],me:d?d.me:0};},()=>{RANKS[tab]=Object.assign(RANKS[tab]||{},{busy:0,at:Date.now()});});}
+function rankList(tab){rankFetch(tab);const RL=rankList0(tab),R=RANKS[tab];if(!R||!R.list)return RL;
+  const real=R.list.filter(x=>!x.me).map(x=>({n:x.n||'Player',t:x.t|0,lv:x.lv||1,skin:x.skin==='sorc'?'sorc':'wiz',g:x.g|0,wr:x.g?Math.round(100*x.w/x.g):0}));
+  const bots=RL.all.filter(x=>!x.me).slice(0,Math.max(0,40-real.length)),me=RL.me;me.t=R.me|0;const all=real.concat(bots,[me]).sort((a,b)=>b.t-a.t);me.rank=all.indexOf(me)+1;return{all,me};}
+function rankList0(tab){const wk=Math.floor(dayKey()/7),mo=new Date().getFullYear()*12+new Date().getMonth();let sd=(tab==='week'?wk*31+7:tab==='month'?mo*17+3:991)%233280;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
   const mul=tab==='all'?6:tab==='month'?1.6:.5,bots=[];for(let i=0;i<40;i++){const t=Math.round((40+rnd()*rnd()*2600)*mul),wr=Math.round(42+rnd()*40);bots.push({n:NICKS[rnd()*NICKS.length|0]+NICK2[rnd()*NICK2.length|0]+(10+rnd()*90|0),t,lv:1+(rnd()*25|0)+(tab==='all'?8:0),skin:rnd()<.5?'wiz':'sorc',wr,g:Math.round(20+t/(tab==='all'?60:25)+rnd()*40)});}
   const g=SAVE.games||0,me={n:SAVE.name||'You',t:SAVE.tr||0,lv:lvlOf(SAVE.xp).l,skin:SAVE.skin||'wiz',wr:g?Math.round(100*SAVE.wins/g):0,g,me:1};const all=bots.concat([me]).sort((a,b)=>b.t-a.t);me.rank=all.indexOf(me)+1;return{all,me};}
 function myStats(){const g=SAVE.games||0;return{me:1,n:SAVE.name||'You',skin:SAVE.skin||'wiz',lv:lvlOf(SAVE.xp).l,tr:SAVE.tr||0,g,w:SAVE.wins||0,l:g-(SAVE.wins||0),xp:SAVE.xp||0,stk:SAVE.stk||0,bstk:SAVE.bstk||0,onl:SAVE.onl||0,onw:SAVE.onw||0,fl:SAVE.fl||0,trp:SAVE.trp||0,dur:SAVE.dur||0,since:SAVE.since||Date.now(),tp:SAVE.tp||{},rec:SAVE.rec||[]};}
@@ -1643,15 +1651,20 @@ const AUTH={user:null,busy:false,syncing:false,sb:null,tm:0,
       else this.push();if(!this.user.anon)toast('Signed in as '+(this.user.name||''));}catch(e){}WAL.refresh();},
   queue(){if(!this.user||!this.sb)return;clearTimeout(this.tm);this.tm=setTimeout(()=>this.push(),4000);},
   async push(){if(!this.user)return;this.syncing=true;try{await this.sb.from('saves').upsert({user_id:this.user.id,data:SAVE,updated_at:new Date().toISOString()});}catch(e){}this.syncing=false;}};
-setTimeout(()=>AUTH.init(),300);setTimeout(()=>WAL.boot(),1200);{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);}
+setTimeout(()=>AUTH.init(),300);setTimeout(()=>WAL.boot(),1200);
+// Android app: an invite link opens com.royolodev.tinyelementals://room/CODE
+if(PLAT==='android'){const onUrl=u=>{const m=/^com\.royolodev\.tinyelementals:\/\/room\/([A-Za-z0-9]{5})/.exec(u||'');if(m)setTimeout(()=>friendDlg(m[1].toUpperCase()),SCENE==='home'?100:2500);};
+  try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A){A.addListener('appUrlOpen',ev=>onUrl(ev&&ev.url));A.getLaunchUrl().then(r=>onUrl(r&&r.url)).catch(()=>{});}}catch(e){}}{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);}
 // ---- coins live on the server (store builds). Poki keeps them in the local save.
 const WAL={ok:false,dead:false,
   on(){return PLAT!=='poki'&&AUTH.cfg()&&!this.dead;},
   // at start: if the server can't be reached at all, this session keeps coins locally (they are replaced by the server balance next time)
   async boot(){if(!this.on())return;try{await this.ensure();}catch(e){this.dead=true;}},
   async ensure(){await AUTH.lib();if(!AUTH.user){const {data,error}=await AUTH.sb.auth.signInAnonymously();if(error)throw error;AUTH.setUser(data.user);}
-    if(!this.ok){const w=SAVE.walImp?await ONL.rpc('my_wallet',{}):await ONL.rpc('import_coins',{n:SAVE.coins|0,st:SAVE.cw|0});SAVE.walImp=1;this.ok=true;this.set(w);}},
-  set(w){if(w&&typeof w.coins==='number'){SAVE.coins=w.coins;if(typeof w.stars==='number')SAVE.cw=w.stars;save();}},
+    if(!this.ok){const w=SAVE.walImp?await ONL.rpc('my_wallet',{}):await ONL.rpc('import_coins',{n:SAVE.coins|0,st:SAVE.cw|0});SAVE.walImp=1;this.ok=true;this.set(w);this.syncProfile();}},
+  set(w){if(w&&typeof w.coins==='number'){SAVE.coins=w.coins;if(typeof w.stars==='number')SAVE.cw=w.stars;if(typeof w.trophies==='number')SAVE.tr=w.trophies;save();}},
+  // name, look and level shown to others in the ranks
+  async syncProfile(){try{await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20),skin:SAVE.skin==='sorc'?'sorc':'wiz',lvl:Math.min(99,lvlOf(SAVE.xp).l)}).eq('user_id',AUTH.user.id);}catch(e){}},
   // run a coin function on the server; returns its answer, or {err} if it failed
   async call(fn,args){try{await this.ensure();const w=await ONL.rpc(fn,args||{});this.set(w);return w||{};}catch(e){return{err:(e&&e.message)||'offline'};}},
   refresh(){if(this.on()){this.ok=false;this.call('my_wallet');}}};
