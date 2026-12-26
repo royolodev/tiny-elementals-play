@@ -1178,7 +1178,7 @@ function drawOver(){if(!G.over)return;const win=G.over==='r',t=T-G.overT;if(t<0)
   let tw=0;const ws=[...title].map(ch=>{const w=ctx.measureText(ch).width;tw+=w;return w;});let x=W/2-tw/2;
   [...title].forEach((ch,i)=>{const lt0=t-250-i*70,k=Math.max(0,Math.min(1,lt0/380)),y=wy+100-(1-ease.back(k))*120;if(k>0){ctx.save();ctx.globalAlpha=Math.min(1,k*2);ctx.translate(x+ws[i]/2,y);ctx.rotate((1-k)*.4*(i%2?1:-1));ctx.lineWidth=12;ctx.strokeStyle=win?'#5a2a00':'#1a0a20';ctx.strokeText(ch,-ws[i]/2,0);
       const g=ctx.createLinearGradient(0,-60,0,6);g.addColorStop(0,'#fffbe0');g.addColorStop(1,win?'#ffb52a':'#b9a6ff');ctx.fillStyle=g;ctx.fillText(ch,-ws[i]/2,0);
-      if(t>1100){const sx=((t-1100)%2200)/2200*(tw+300)-150-(x-(W/2-tw/2));ctx.globalCompositeOperation='source-atop';const sg=ctx.createLinearGradient(sx-40,0,sx+40,0);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.8)');sg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sg;ctx.fillRect(-ws[i]/2,-70,ws[i],80);}
+      if(t>1100){const sx=((t-1100)%2200)/2200*(tw+300)-150-(x-(W/2-tw/2));ctx.globalCompositeOperation='source-atop';const sg=ctx.createLinearGradient(sx-40,0,sx+40,0);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.8)');sg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sg;ctx.fillText(ch,-ws[i]/2,0);}
       ctx.restore();}x+=ws[i];});
   if(t>900){ctx.globalAlpha=Math.min(1,(t-900)/300);ctx.textAlign='center';ctx.font='600 22px Fredoka,Arial';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,.6)';const sub=G.over==='d'?'No battle for 40 moves':win?'You captured the enemy flag!':'The enemy captured your flag';ctx.strokeText(sub,W/2,wy+144);ctx.fillStyle='#fff3d6';ctx.fillText(sub,W/2,wy+144);}
   ctx.restore();
