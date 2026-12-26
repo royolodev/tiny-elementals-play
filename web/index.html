@@ -35,6 +35,23 @@ const SRC={"_s_f_torso": 0.7770961145194274, "f_torso": "f_torso.webp", "_s_f_ar
 function pokiEv(n){try{if(PLAT==='poki'&&window.PokiSDK)PokiSDK[n]();}catch(e){}}
 if(PLAT==='poki'&&window.PokiSDK){try{PokiSDK.init().catch(()=>{});}catch(e){}}
 const W=720,H=900,COLS=7,ROWS=6,CELL=86,BX=(W-COLS*CELL)/2;let CH=86,BY=184,BS=.09*1.15; // CH = square height: grows on tall screens
+// iPhone and Mac Safari have no canvas filters: draw pictures from ready-made tinted copies instead (grey, darker, burnt, wet)
+(()=>{const P=CanvasRenderingContext2D.prototype;if('filter' in P)return;const memo=new WeakMap(),sv=P.save,rs=P.restore,di=P.drawImage;
+  const parse=f=>[...f.matchAll(/([a-z-]+)\(([-\d.]+)(%|deg)?\)/g)].map(m=>[m[1],m[3]==='%'?m[2]/100:+m[2]]);
+  // each filter as a 3x3 colour matrix, multiplied together once
+  const mat=(n,v)=>{if(n==='brightness')return[v,0,0,0,v,0,0,0,v];
+    if(n==='grayscale'||n==='saturate'){const s=n==='grayscale'?1-Math.min(1,v):v;return[.213+.787*s,.715-.715*s,.072-.072*s,.213-.213*s,.715+.285*s,.072-.072*s,.213-.213*s,.715-.715*s,.072+.928*s];}
+    if(n==='sepia'){const s=1-Math.min(1,v);return[.393+.607*s,.769-.769*s,.189-.189*s,.349-.349*s,.686+.314*s,.168-.168*s,.272-.272*s,.534-.534*s,.131+.869*s];}
+    if(n==='hue-rotate'){const a=v*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[.213+c*.787-s*.213,.715-c*.715-s*.715,.072-c*.072+s*.928,.213-c*.213+s*.143,.715+c*.285+s*.140,.072-c*.072-s*.283,.213-c*.213-s*.787,.715-c*.715+s*.715,.072+c*.928+s*.072];}return null;};
+  const tint=(im,f)=>{const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(!w||!h)return im;let m=memo.get(im);if(!m)memo.set(im,m={});if(m[f])return m[f];
+    try{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');di.call(x,im,0,0,w,h);const d=x.getImageData(0,0,w,h),a=d.data;
+      let M=[1,0,0,0,1,0,0,0,1];for(const [n,v] of parse(f)){const K=mat(n,v);if(!K)continue;const R=[];for(let r=0;r<3;r++)for(let q=0;q<3;q++)R.push(K[r*3]*M[q]+K[r*3+1]*M[3+q]+K[r*3+2]*M[6+q]);M=R;}
+      for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const r=a[i],g=a[i+1],b=a[i+2];a[i]=M[0]*r+M[1]*g+M[2]*b;a[i+1]=M[3]*r+M[4]*g+M[5]*b;a[i+2]=M[6]*r+M[7]*g+M[8]*b;}
+      x.putImageData(d,0,0);return m[f]=c;}catch(e){return m[f]=im;}};
+  Object.defineProperty(P,'filter',{configurable:true,get(){return this._fl||'none';},set(v){this._fl=v&&v!=='none'?String(v):'';}});
+  P.save=function(){(this._fs=this._fs||[]).push(this._fl||'');return sv.call(this);};
+  P.restore=function(){if(this._fs&&this._fs.length)this._fl=this._fs.pop();return rs.call(this);};
+  P.drawImage=function(im,...a){return di.call(this,this._fl?tint(im,this._fl):im,...a);};})();
 const cv=document.getElementById('c'),mctx=cv.getContext('2d');let ctx=mctx;const oc=document.createElement('canvas'),octx=oc.getContext('2d');
 let dpr=1,H2=900,OY=0,OX=0,VW=720,BTNS=false;function fit(){const box=cv.parentElement.getBoundingClientRect(),vw=box.width||innerWidth,vh=box.height||innerHeight;
   VW=vw/vh<.75?660:720;OX=(W-VW)/2;  // on phones, crop the empty side margins so everything is drawn ~10% bigger
@@ -979,7 +996,15 @@ function emDraw(x,im,k,ox,oy,w,t){const b=CB,x0=ox+b[0]*w,y0=oy+b[1]*w,x1=ox+b[2
  x.save();x.strokeStyle='#14244f';x.lineWidth=lw;x.beginPath();x.moveTo(x0,y1-r);x.arcTo(x0,y1,x0+r,y1,r);x.lineTo(x1-r,y1);x.arcTo(x1,y1,x1,y1-r,r);x.stroke();x.restore();}
 
 const EMIDS=[...Array(43).keys()].filter(i=>i!==34),EM_PARTK={3:1,6:1,7:1,19:1,22:1,23:1},EM_STATIC={3:1000,19:1000,10:2600,26:2600,27:0};
-function emCard(k,x,y,w,gray,at){const im=IMG['eb'+k];if(!im)return;ctx.save();if(gray)ctx.filter='grayscale(1) brightness(.55)';
+// a locked emote: one grey, dark copy per emote (the same on every phone, and cheaper than filtering on every frame)
+const EMLOCK={};
+function emLocked(k,x,y,w){let c=EMLOCK[k];if(!c){const S=200,im=IMG['eb'+k];if(!im.complete||!im.naturalWidth)return;c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),old=ctx;
+    ctx=g;try{emCard(k,S/2,S/2,S*.96,false,null);}finally{ctx=old;}
+    const m=document.createElement('canvas');m.width=m.height=S;m.getContext('2d').drawImage(c,0,0);
+    g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='saturation';g.fillStyle='#808080';g.fillRect(0,0,S,S);g.globalCompositeOperation='destination-in';g.drawImage(m,0,0);
+    g.globalCompositeOperation='source-atop';g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,S,S);g.globalCompositeOperation='source-over';EMLOCK[k]=c;}
+  const s=w/.96;ctx.drawImage(c,x-s/2,y-s/2,s,s);}
+function emCard(k,x,y,w,gray,at){const im=IMG['eb'+k];if(!im)return;if(gray){emLocked(k,x,y,w);return;}ctx.save();
  let t=(at==null||gray)?(EM_STATIC[k]!==undefined?EM_STATIC[k]:null):at;
  if(EM_PARTK[k]&&IMG['ep'+k+'b']){PB=IMG['ep'+k+'b'];PE=IMG['ep'+k+'e'];PH=IMG['ep'+k+'h'];if(t==null)t=EM_STATIC[k]||0;}else{PB=PE=PH=null;}
  const sc=w/360,S=({8:.82,24:.82,36:.8})[k]||1,ww=320*sc*S,ox=x-w/2+20*sc+(320*sc-ww)/2-(k===36?28*sc:0),oy=y-w/2+10*sc+.93*320*sc-.93*ww;
