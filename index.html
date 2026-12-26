@@ -566,7 +566,7 @@ function drawChoose(){const b=battle;if(!b||b.choose==null||!combo.tie&&combo!==
   const pk0=G.pickH!=null?b.choose-(G.pickH-900):-1,a=Math.min(1,k/250)*(pk0>1150?Math.max(0,1-(pk0-1150)/150):1);if(a<=0)return;
   ctx.save();ctx.globalAlpha=a;ctx.fillStyle='rgba(10,12,25,.55)';ctx.fillRect(0,-OY,W,H2);
   ctx.textAlign='center';ctx.font='42px \"Lilita One\",Arial';ctx.lineJoin='round';ctx.lineWidth=8;ctx.strokeStyle='#2a1500';ctx.strokeText('Tie! Choose your weapon',W/2,300);ctx.fillStyle='#ffd25a';ctx.fillText('Tie! Choose your weapon',W/2,300);
-  if(!G.picked){const left=Math.max(0,CHOOSE_MS-(T-(G.chooseT??T))),sec=Math.ceil(left/1000);ctx.font='700 24px Fredoka,Arial';ctx.fillStyle='#fff';ctx.fillText(ONL.sentPick?'Waiting for opponent…':'Tap your weapon',W/2,360);
+  if(!G.picked){const left=Math.max(0,CHOOSE_MS-(T-(G.chooseT??T))),sec=Math.ceil(left/1000);ctx.font='700 24px Fredoka,Arial';ctx.fillStyle='#fff';ctx.fillText(ONL.sentPick?'Waiting for opponent…':G.pickR?'You can still change it':'Tap your weapon',W/2,360);
     ctx.save();ctx.translate(W/2,420);ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.stroke();ctx.strokeStyle=sec<=2?'#ff6a4a':'#ffd25a';ctx.beginPath();ctx.arc(0,0,26,-Math.PI/2,-Math.PI/2+Math.PI*2*left/CHOOSE_MS);ctx.stroke();
     ctx.font='26px \"Lilita One\",Arial';ctx.fillStyle='#fff';ctx.fillText(sec,0,9);ctx.restore();}
   const els=['fire','water','earth'],cur=G.pickR?els.indexOf(G.pickR):-1;
@@ -1072,7 +1072,7 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}if(G.intro&&T-G.intro<
     if(G.phase==='ready'&&Math.abs(x-STARTB.x)<STARTB.w/2&&Math.abs(y-STARTB.y)<STARTB.h/2){beginPlay('');if(!ONL.on&&Math.random()<.5)setTimeout(()=>sendEmote('b',Math.random()<.6?'Good luck!':'Hello!'),700);return;}
     if(G.phase==='ready'&&Math.abs(x-REDO.x)<REDO.w/2&&Math.abs(y-REDO.y)<REDO.h/2){G.phase='flag';return;}
     const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CH);setupTap(pieceAt(r,c));return;}
-  if(G.over||G.busy||G.turn!=='r'){if(battle&&battle.choose!=null&&!G.picked&&!ONL.sentPick){['fire','water','earth'].forEach((el,i)=>{const cx=W/2+(i-1)*150;if(Math.hypot(x-cx,y-540)<70){G.pickR=el;G.pickNow();}});}return;}
+  if(G.over||G.busy||G.turn!=='r'){if(battle&&battle.choose!=null&&!G.picked&&!ONL.sentPick){['fire','water','earth'].forEach((el,i)=>{const cx=W/2+(i-1)*150;if(Math.hypot(x-cx,y-540)<70&&G.pickR!==el){G.pickR=el;sfx('select');vibe(12);}});}return;}
   const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CH);if(r<0||r>=ROWS||c<0||c>=COLS){G.sel=null;G.moves=[];return;}
   const p=pieceAt(r,c);
   if(G.sel&&G.moves.some(m=>m.r===r&&m.c===c)){const s=G.sel;G.sel=null;G.moves=[];doMove(s,r,c);return;}
@@ -1083,7 +1083,7 @@ function doMove(p,r,c,fromServer){if(ONL.on&&!fromServer){ONL.send(p,r,c);return
   for(const q of pieces)if(q!==p&&q.team===p.team&&q.bn){q.bn=0;q.pr=q.pc=null;}
   const zap=!tgt&&isDanger(p,r,c);if(zap){p.bn=0;p.pr=p.pc=null;G.quiet=0;}else if(!tgt){p.bn=(r===p.pr&&c===p.pc)?(p.bn||0)+1:1;p.pr=p.r;p.pc=p.c;G.quiet=(G.quiet||0)+1;}else{p.bn=0;p.pr=p.pc=null;G.quiet=0;}
   G.anim={p,t0:T,dur:tgt?620:620,att:!!tgt,dr:tgt?dr*.85:dr,dc:tgt?dc*.85:dc,done:()=>{if(!tgt){p.r=r;p.c=c;p.ox=p.oy=0;if(zap)startZap(p);else endTurn();}else clash(p,tgt);}};p._dust=0;}
-function stepAnim(){const a=G.anim;if(!a)return;const u=cl((T-a.t0)/a.dur,0,1);a.p.busy=true;hopPose(a.p,u,a.dr,a.dc);if(a.att&&u>=.5){G.anim=null;a.p.busy=false;a.p.sq=1;a.done();return;}if(u>=1){sfx('land');G.anim=null;a.p.lift=0;a.p.sq=1;a.p.busy=false;if(!(a.dr%1)){a.p.ox=a.p.oy=0;}a.done();}}
+function stepAnim(){const a=G.anim;if(!a)return;let u=cl((T-a.t0)/a.dur,0,1);if(a.hold&&u>=.46&&a.hold()){u=.46+.02*Math.sin((T-a.t0)/90);a.p.busy=true;hopPose(a.p,u,a.dr,a.dc);return;}a.p.busy=true;hopPose(a.p,u,a.dr,a.dc);if(a.att&&u>=.5){G.anim=null;a.p.busy=false;a.p.sq=1;a.done();return;}if(u>=1){sfx('land');G.anim=null;a.p.lift=0;a.p.sq=1;a.p.busy=false;if(!(a.dr%1)){a.p.ox=a.p.oy=0;}a.done();}}
 function clash(att,def){
   if(def.item==='flag'){const base=makeCombo(att.item,BEATS[att.item]);const pos=p=>{const f=cellFeet(p.r,p.c);return{x:f.x+(p.ox||0),y:f.y+(p.oy||0)};};
     G.W=att;G.L=def;G.wTeam=att.team;G.lTeam=def.team;G.hf=pos(att);G.ef=pos(def);G.tf=cellFeet(def.r,def.c);G.att=att;G.def=def;setMirror();
@@ -1765,8 +1765,8 @@ const WAL={ok:false,dead:false,
 // ---- real online play (Supabase): the server owns the board; every move/battle is animated from server events
 addEventListener('error',e=>{if(ONL.on)ONL.log('error',{msg:String(e.message).slice(0,300),at:(e.lineno||0)+':'+(e.colno||0),st:String((e.error&&e.error.stack)||'').slice(0,600)});});
 addEventListener('unhandledrejection',e=>{if(ONL.on)ONL.log('error',{msg:String((e.reason&&e.reason.message)||e.reason).slice(0,300)});});
-document.addEventListener('visibilitychange',()=>{if(ONL.on)ONL.log(document.hidden?'left':'back',{});});
-const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ONL.on&&battle&&battle.choose!=null&&G.pickR&&!G.picked&&!ONL.sentPick)G.pickNow();if(ONL.on)ONL.log(document.hidden?'left':'back',{});});
+const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,mine:null,
   avail(){return PLAT!=='poki'&&AUTH.cfg();},
   // my side is always drawn at the bottom: blue players see the board turned around
   L(r,c){return this.team==='b'?{r:5-r,c:6-c}:{r,c};},
@@ -1784,7 +1784,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
   async joinRoom(code){try{await this.auth();this.reset();const id=await this.rpc('join_room',{code});this.m=id;
       const {data}=await AUTH.sb.from('matches').select('arena').eq('id',id).maybeSingle();this.arena=ARENAS.find(a=>a.theme===(data&&data.arena))||ARENAS[0];this.listen();await this.fetch();return true;}
     catch(e){this.reset();return /not found|own room/.test((e&&e.message)||'')?'nf':'err';}},
-  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{opp:null,oppId:null,evKey:'',evN:0,seen:new Set(),on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false});},
+  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{opp:null,oppId:null,evKey:'',evN:0,seen:new Set(),on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false,mine:null});},
   listen(){const sb=AUTH.sb;this.ch=sb.channel('m:'+this.m).on('postgres_changes',{event:'UPDATE',schema:'public',table:'matches',filter:'id=eq.'+this.m},pl=>this.row(pl.new))
       .on('broadcast',{event:'emo'},pl=>{if(this.on&&pl.payload&&!(this.blocked&&this.blocked[this.oppId]))sendEmote('b',pl.payload.e);}).subscribe();
     clearInterval(this.poll);this.poll=setInterval(()=>this.fetch(),2500);},
@@ -1799,15 +1799,29 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     const ev=R.last_event,ek=JSON.stringify(ev)+'|'+R.turn_started;
     // never replay an older update: live updates can arrive after a newer answer from the server
     const n=ev&&ev.n!=null?+ev.n:null,old=n!=null?n<=(this.evN||0):this.seen.has(ek);
-    if(ev&&!old&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;if(n!=null)this.evN=n;this.seen.add(ek);this.q.push({ev,status:R.status,turn:R.turn});}
+    if(ev&&!old&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;if(n!=null)this.evN=n;this.seen.add(ek);if(!this.echo(ev))this.q.push({ev,status:R.status,turn:R.turn});}
     if(R.status==='over')this.q.push({over:R.winner});},
   // build the local board so each piece knows its server id
   begin(){this.on=true;this.pf=null;this.log('device',{ua:navigator.userAgent.slice(0,200),scr:innerWidth+'x'+innerHeight,ratio:window.devicePixelRatio,canvas:cv.width+'x'+cv.height,plat:PLAT});for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
     pieces.forEach(p=>{if(p.team==='b')p.item=null;});},
   async ready(){const army={};pieces.filter(p=>p.team==='r').forEach(p=>army[p.sid]=p.item);this.waitArmy=true;G.busy=true;
     try{await this.rpc('submit_army',{m:this.m,army});this.fetch();}catch(e){this.waitArmy=false;G.busy=false;toastGame('Server error, try again');}},
-  async send(p,r,c){G.busy=true;G.sel=null;G.moves=[];const s=this.team==='b'?{r:5-r,c:6-c}:{r,c};
-    try{await this.rpc('make_move',{m:this.m,piece:p.sid,to_r:s.r,to_c:s.c});this.fetch();}catch(e){this.log('refused',{msg:String((e&&e.message)||e).slice(0,200),piece:p.sid,r:s.r,c:s.c});G.busy=false;toastGame('Move not accepted');this.fetch();}},
+  // my own move starts at once and the server confirms it in the background. A step onto an empty square is played to the end;
+  // an attack jumps and waits in the air for the result, because only the server knows what the enemy holds
+  async send(p,r,c){const s=this.team==='b'?{r:5-r,c:6-c}:{r,c},tgt=pieceAt(r,c),mine=this.mine={piece:p.sid,p,r:s.r,c:s.c,def:tgt?tgt.sid:null,t0:Date.now()};
+    doMove(p,r,c,1);if(tgt&&G.anim)G.anim.hold=()=>this.mine===mine;
+    try{await this.rpc('make_move',{m:this.m,piece:mine.piece,to_r:s.r,to_c:s.c});if(this.mine===mine)this.fetch();}
+    catch(e){this.log('refused',{msg:String((e&&e.message)||e).slice(0,200),piece:mine.piece,r:s.r,c:s.c});if(this.mine!==mine)return;await this.fetch();if(this.mine!==mine)return;this.undo();toastGame('Move not accepted');}},
+  // forget a move the server did not take: tick() then puts every piece where the server says
+  undo(){const x=this.mine;this.mine=null;if(x&&G.anim&&G.anim.p===x.p){G.anim=null;x.p.busy=false;x.p.ox=x.p.oy=0;x.p.lift=0;x.p.sq=1;}},
+  // the server's answer to my own move: true when it is already being shown
+  echo(ev){const x=this.mine;if(!x)return false;const same=(ev.piece||ev.att)===x.piece&&(x.def?ev.def===x.def:ev.r===x.r&&ev.c===x.c);
+    if(!same){this.undo();return false;}
+    const ms=Date.now()-x.t0;this.lat=this.lat||[];this.lat.push(ms);
+    if(x.def){const d=this.bySid(ev.def);if(!d){this.undo();return false;}
+      if(d.team==='b')d.item=ev.kind==='trap'?'air':ev.kind==='flag'?'flag':ev.kind==='tie'?ev.item:ev.def_item;
+      if(ev.kind==='tie'){this.inTie=true;this.sentPick=false;}}
+    this.mine=null;this.turnAt=Date.now();return true;},
   pick(el){if(this.sentPick)return;this.sentPick=true;this.rpc('pick_tie',{m:this.m,el}).then(()=>this.fetch(),()=>{this.sentPick=false;});},
   resign(){if(this.m&&this.on)this.rpc('resign',{m:this.m}).catch(()=>{});},
   emote(e){try{this.ch&&this.ch.send({type:'broadcast',event:'emo',payload:{e}});}catch(x){}},
@@ -1819,7 +1833,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     // stuck: updates are waiting but nothing has moved forward for 25 seconds
     if(this.q.length&&G.phase==='play'&&!G.over){if(f.ql!==this.q.length+'|'+this.evN){f.ql=this.q.length+'|'+this.evN;f.stuck=now;f.sl=false;}
       else if(!f.sl&&now-f.stuck>25000){f.sl=true;this.log('stuck',{q:this.q.length,ev:this.q[0],n:this.evN,busy:!!G.busy,anim:!!G.anim,battle:!battle.idle,choose:battle.choose,inTie:this.inTie,sentPick:this.sentPick,picked:!!G.picked});}}else f.ql=null;
-    if(now-f.t0>=30000){this.log('speed',{fps:Math.round(f.n*1000/(now-f.t0)),battleFps:f.bt>500?Math.round(f.bn*1000/f.bt):null,slow:f.slow,longest:Math.round(f.max)});Object.assign(f,{t0:now,n:0,slow:0,max:0,bn:0,bt:0});}},
+    if(now-f.t0>=30000){this.log('speed',{answer:this.lat&&this.lat.length?{n:this.lat.length,avg:Math.round(this.lat.reduce((a,b)=>a+b,0)/this.lat.length),max:Math.max(...this.lat)}:null,fps:Math.round(f.n*1000/(now-f.t0)),battleFps:f.bt>500?Math.round(f.bn*1000/f.bt):null,slow:f.slow,longest:Math.round(f.max)});this.lat=[];Object.assign(f,{t0:now,n:0,slow:0,max:0,bn:0,bt:0});}},
   idle(){return !G.anim&&battle.idle&&!G.zap&&!G.coin&&!G.over;},
   // put every piece where the server says it is (used when an update was missed)
   sync(R){if(!R||!R.board)return;this.log('resync',{n:this.evN,ev:R.last_event});for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(!p)continue;
@@ -1842,7 +1856,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
         if(d.team==='b')d.item=ev.kind==='trap'?'air':ev.kind==='flag'?'flag':ev.kind==='tie'?ev.item:ev.def_item;
         if(ev.kind==='tie'){this.inTie=true;this.sentPick=false;}doMove(mover,d.r,d.c,1);}
       this.turnAt=Date.now();return;}
-    if(!this.q.length&&this.idle()&&this.last&&this.last.status==='play'){if(!this.inSync(this.last))this.sync(this.last);const st=this.lt(this.last.turn);this.inTie=false;if(G.turn!==st){G.turn=st;G.turnT=T;G.busy=false;this.turnAt=Date.now();}}
+    if(!this.q.length&&!this.mine&&this.idle()&&this.last&&this.last.status==='play'){if(!this.inSync(this.last))this.sync(this.last);const st=this.lt(this.last.turn);this.inTie=false;if(G.turn!==st){G.turn=st;G.turnT=T;G.busy=false;this.turnAt=Date.now();}}
     // the opponent stopped playing: claim the win after the server's 45 s clock
     if(G.turn==='b'&&this.idle()&&!this.q.length&&Date.now()-this.turnAt>48000&&Date.now()-this.claimAt>5000){this.claimAt=Date.now();this.rpc('claim_timeout',{m:this.m}).then(()=>this.fetch(),()=>{});}}};
 
