@@ -1401,7 +1401,8 @@ const fmt=n=>n.toLocaleString('en-US');
 const homeY={top:()=>14-OY*.94+IT,nav:()=>H-84+OY*.94-IB};
 const HB={play:{x:W/2,y:0,w:300,h:92},cpu:{x:W/2-66,y:0,w:172,h:50},friend:{x:W/2+98,y:0,w:112,h:50},left:{x:0,y:0,w:70,h:100},right:{x:0,y:0,w:70,h:100},isl:{x:W/2,y:0,w:470,h:360},
   chest:{x:0,y:0,w:150,h:170},gift:{x:0,y:0,w:150,h:170},coins:{x:0,y:0,w:200,h:50}};
-const NAV=[[PLAT==='poki'?'Coins':'Shop','u_shop'],['Ranks','u_trophy'],['Battle','u_battle'],['Quests','quest'],['Settings','u_gear']];
+const BUY=false; // real-money purchases: off at launch, they come in an update (needs Google Play billing)
+const NAV=[[!BUY?'Coins':'Shop','u_shop'],['Ranks','u_trophy'],['Battle','u_battle'],['Quests','quest'],['Settings','u_gear']];
 function toast(t){HOME.toast={t,t0:T};}
 function hovered(b,pad){if(HOME.mx==null)return false;const m=ctx.getTransform(),sc=dpr;const p=new DOMPoint(b.x,b.y).matrixTransform(m);const bx=(p.x/sc)+OX,by=(p.y/sc)-OY;const sx=Math.hypot(m.a,m.b)/sc;
   const hit=Math.abs(HOME.mx-bx)<(b.w/2+(pad||0))*sx&&Math.abs(HOME.my-by)<(b.h/2+(pad||0))*sx;if(hit)HOME.anyHoverNow=true;return hit;}
@@ -1482,7 +1483,7 @@ const SHOP=[{id:'p1',c:500,price:'$0.99'},{id:'p2',c:1200,price:'$1.99',tag:'+20
 function coinPile(x,y,n){const k=Math.min(6,1+n);for(let i=0;i<k;i++){const a=i*2.4;coin(x+Math.cos(a)*(i?14:0),y-i*4+Math.sin(a)*(i?6:0),15);}}
 function drawPanel(){const P=HOME.panel;if(!P)return;P.btn={};const w=Math.min(620,VW-24);const pu=ease.back(Math.min(1,(T-P.t0)/320));ctx.fillStyle='rgba(20,6,40,.78)';ctx.fillRect(0,-OY,W,H2);ctx.save();ctx.translate(W/2,H/2-10);ctx.scale(pu,pu);ctx.translate(-W/2,-(H/2-10));drawPanelInner(P,w);ctx.restore();}
 function drawPanelInner(P,w){
- if(P.type==='shop'){const PK=PLAT==='poki',h=PK?250:Math.min(800,H+OY*1.7-30),y=panelFrame(PK?'FREE COINS':'SHOP',w,h);ctx.save();ctx.translate(W/2,y);const cw=w-40;
+ if(P.type==='shop'){const PK=!BUY,h=PK?250:Math.min(800,H+OY*1.7-30),y=panelFrame(PK?'FREE COINS':'SHOP',w,h);ctx.save();ctx.translate(W/2,y);const cw=w-40;
    // free coins for an ad
    const now=clk(),adOk=now>=SAVE.adAt;card(-cw/2,-h/2+56,cw,110,adOk);ctx.save();ctx.fillStyle='#2aa0ff';ctx.strokeStyle='#fff';ctx.lineWidth=3;rrect(-cw/2+18,-h/2+80,64,62,12);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-cw/2+42,-h/2+96);ctx.lineTo(-cw/2+64,-h/2+111);ctx.lineTo(-cw/2+42,-h/2+126);ctx.closePath();ctx.fill();ctx.restore();
    outlined('Free coins',-cw/2+100,-h/2+98,'24px "Lilita One",Arial','#fff','#1a0640',4,'left');outlined('Watch a short video',-cw/2+100,-h/2+124,'17px "Lilita One",Arial','#d8c8ff','#1a0640',3,'left');coin(-cw/2+108,-h/2+146,10);outlined('+100',-cw/2+122,-h/2+152,'17px "Lilita One",Arial','#ffe066','#1a0640',3,'left');
@@ -1555,12 +1556,13 @@ function drawPanelInner(P,w){
      outlined('vs '+(g.o||'Player'),-cw/2+110,ry+21,'16px "Lilita One",Arial','#fff','#1a0640',3,'left');outlined((g.on?'Online':'vs Computer')+' · '+(ARENA_N[g.ar]||'Garden'),-cw/2+110,ry+38,'12px "Lilita One",Arial','#d8c8ff','#1a0640',3,'left');
      outlined('+'+(g.xp||0)+' XP',cw/2-12,ry+21,'15px "Lilita One",Arial','#d8b8ff','#1a0640',3,'right');outlined(`${Math.floor((g.d||0)/60)}m ${(g.d||0)%60}s`,cw/2-12,ry+38,'12px "Lilita One",Arial','#b8a8e8','#1a0640',3,'right');});
    ctx.restore();}
- else if(P.type==='settings'){const GA=AUTH.avail(),AR=GA&&AUTH.apple()&&!(AUTH.user&&!AUTH.user.anon),h=GA?(AR?676:590):490,y=panelFrame('SETTINGS',w,h);ctx.save();ctx.translate(W/2,y);const cw=w-40;
+ else if(P.type==='settings'){const GA=AUTH.avail(),AR=GA&&AUTH.apple()&&!(AUTH.user&&!AUTH.user.anon),h=(GA?(AR?676:590):490)+56,y=panelFrame('SETTINGS',w,h);ctx.save();ctx.translate(W/2,y);const cw=w-40;
    const rows=[['Sound','snd'],['Music','mus'],['Vibration','vib']];rows.forEach(([lab,k],i)=>{const ry=-h/2+60+i*76;card(-cw/2,ry,cw,64);outlined(lab,-cw/2+24,ry+41,'24px "Lilita One",Arial','#fff','#1a0640',4,'left');
      const on=!!SAVE[k],tx=cw/2-60,ty2=ry+32;ctx.save();if(hovered({x:tx,y:ty2,w:80,h:44})){ctx.translate(tx,ty2);ctx.scale(1.1,1.1);ctx.translate(-tx,-ty2);}ctx.fillStyle=on?'#3ac01e':'rgba(0,0,0,.4)';ctx.strokeStyle='#fff';ctx.lineWidth=2.5;rrect(tx-34,ty2-17,68,34,17);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(tx+(on?17:-17),ty2,13,0,7);ctx.fill();ctx.restore();btnBox(k,W/2+tx,y+ty2,90,50);});
    const ny2=-h/2+60+3*76;card(-cw/2,ny2,cw,64);outlined('Name',-cw/2+24,ny2+41,'24px "Lilita One",Arial','#fff','#1a0640',4,'left');outlined(SAVE.name,-cw/2+110,ny2+41,'22px "Lilita One",Arial','#ffe066','#1a0640',4,'left');
    const nb={x:W/2+cw/2-70,y:y+ny2+32,w:110,h:44};btnBox('name',nb.x,nb.y,nb.w,nb.h);const gy=ny2+108,gb={x:W/2,y:y+gy,w:cw,h:64},ab={x:W/2,y:y+gy+76,w:cw,h:64};if(GA){btnBox('google',gb.x,gb.y,gb.w,gb.h);}if(AR)btnBox('apple',ab.x,ab.y,ab.w,ab.h);const ho=GA?(AR?162:86):0;
    const hb={x:W/2-cw/4-6,y:y+ny2+108+ho,w:cw/2-12,h:56};btnBox('how',hb.x,hb.y,hb.w,hb.h);const rb={x:W/2+cw/4+6,y:y+ny2+108+ho,w:cw/2-12,h:56};btnBox('reset',rb.x,rb.y,rb.w,rb.h);
+   outlined('No player free? You battle the computer instead,',0,h/2-82,'17px "Lilita One",Arial','#d8c8ff','#1a0640',3);outlined('so you never have to wait long.',0,h/2-59,'17px "Lilita One",Arial','#d8c8ff','#1a0640',3);
    {const pv='Privacy Policy',py=h/2-26;ctx.font='17px "Lilita One",Arial';const tw=ctx.measureText(pv).width;outlined(pv,-60,py,'17px "Lilita One",Arial','#ffe066','#1a0640',3);ctx.fillStyle='#ffe066';ctx.fillRect(-60-tw/2,py+4,tw,2);btnBox('privacy',W/2-60,y+py-6,tw+20,34);
     outlined('v0.6',90,py,'15px "Lilita One",Arial','#b8a8e8','#1a0640',3);}ctx.restore();
    chunky(nb,'EDIT',null,['#c58aff','#8a4cff','#5a22c8','#2a0a60']);if(GA)googleBtn(gb);if(AR)appleBtn(ab);chunky(hb,'HOW TO PLAY',null,['#5cc0ff','#2a72e8','#1a3ea8','#102a70']);chunky(rb,P.confirm?'SURE?':'RESET',null,['#ff7a7a','#e02a2a','#8a0a0a','#5a0000']);}
@@ -1626,7 +1628,7 @@ function botStats(p){if(p.me)return myStats();let sd=7;for(const ch of p.n)sd=(s
 function panelTap(x,y){const P=HOME.panel,b=P.box;if(!b)return;if(!PAGE_MODE&&Math.hypot(x-(b.x+b.w/2-14),y-(b.y-b.h/2+14))<34||Math.abs(x-b.x)>b.w/2+10||Math.abs(y-b.y)>b.h/2+20){HOME.panel=null;return;}
   const hitB=id=>{const q=P.btn&&P.btn[id];return q&&Math.abs(x-q.x)<q.w/2&&Math.abs(y-q.y)<q.h/2;};
   if(P.type==='shop'){if(hitB('ad')){if(clk()<SAVE.adAt){toast('Next free coins soon');return;}HOME.ad={t0:T};HOME.panel=null;return;}
-    if(PLAT!=='poki')for(const p of SHOP)if(hitB(p.id)){toast('Purchases open in the store version');return;}if(PLAT!=='poki'&&hitB('noads'))toast('Purchases open in the store version');}
+    if(BUY)for(const p of SHOP)if(hitB(p.id)){toast('Purchases open in the store version');return;}if(BUY&&hitB('noads'))toast('Purchases open in the store version');}
   else if(P.type==='emotes'){for(let i=0;i<4;i++)if(hitB('slot'+i)){P.slot=i;return;}const own=emOwned(),eq=emEq();for(const i of EMIDS)if(hitB('em'+i)){if(!own.includes(i)){toast(emSource(i));emoSound(i);return;}P.tap={i,t0:T};emoSound(i);const j=eq.indexOf(i);if(j>=0)eq[j]=eq[P.slot];eq[P.slot]=i;P.slot=(P.slot+1)%4;save();return;}}
   else if(P.type==='ranks'){for(const id of['all','month','week'])if(hitB('tab_'+id)){P.tab=id;return;}if(hitB('rkme')){HOME.panel={type:'stats',t0:T,st:myStats()};return;}for(let i=0;i<(P.list||[]).length;i++)if(hitB('rk'+i)){HOME.panel={type:'stats',t0:T,st:botStats(P.list[i])};return;}}
   else if(P.type==='profile'){if(hitB('stats')){HOME.panel={type:'stats',t0:T,st:myStats()};return;}AVS.forEach((a,i)=>{if(hitB('av'+i)){SAVE.av=a.k;SAVE.skin=a.skin;save();}});if(hitB('emotes')){HOME.panel={type:'emotes',t0:T,slot:0};return;}}
