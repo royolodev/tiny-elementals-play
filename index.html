@@ -668,7 +668,7 @@ function drawOverlay(){drawChoose();drawCoin();
   if(banner){const u=(T-banner.t0)/1500;if(u>1)banner=null;else{const sc=u<.15?ease.back(u/.15):1;ctx.save();ctx.globalAlpha=u>.8?(1-u)/.2:1;
     ctx.translate(W/2,BY+40);ctx.scale(sc,sc);ctx.font='44px \"Lilita One\",Arial';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=8;ctx.strokeStyle='#3a1500';ctx.strokeText(banner.t,0,0);ctx.fillStyle='#ffcf4a';ctx.fillText(banner.t,0,0);ctx.restore();}}}
 let last=0;
-function frame(now){if(ONL.on)ONL.tick();const raw=Math.min(50,now-(last||now));last=now;let dt=raw*speed;if(hitStop>0){hitStop-=raw;dt*=.03;}T+=dt;camStep(dt);
+function frame(now){if(ONL.on){ONL.perf(now);ONL.tick();}const raw=Math.min(50,now-(last||now));last=now;let dt=raw*speed;if(hitStop>0){hitStop-=raw;dt*=.03;}T+=dt;camStep(dt);
   fidgets();stepAnim();if(!battle.idle&&!(G.coin&&T-G.coin.t0<2900))battleStep(battle.fast&&!combo.tie&&!G.wasTie&&battle.choose==null?dt*4:dt);if(battle.r){exprTrack(battle.r);exprTrack(battle.e);springStep(battle.r,dt);springStep(battle.e,dt);}stepParts(dt);shake=Math.max(0,shake-dt/320);flash=Math.max(0,flash-dt/160);
   if(battle.done&&!battle.fin){battle.fin=1;finishBattle();}
   ctx.setTransform(dpr,0,0,dpr,-OX*dpr,0);if(SCENE==='home'){ctx.translate(0,OY);drawHome();drawNewEmo();drawLoadFade();requestAnimationFrame(frame);return;}{const L=turnLeft();if(G.turn==='r'&&L!=null&&L<5000&&L>0){const s=Math.ceil(L/1000);if(s!==G.tickS){G.tickS=s;sfx('tick');}}else G.tickS=0;}drawBackdrop();ctx.translate(0,OY);drawBoard();drawDanger();drawReady();drawPieces();drawZap();drawBadges();drawArrows();drawBattle();ctx.save();if(battle.r&&!battle.done)camApply(1);drawParts();drawPoof();ctx.restore();drawVictim();drawOverlay();drawWaitTurn();drawPops();if(!G.over||T>G.overT)drawEmoteUI();drawSkip();drawOver();if(!(G.intro&&T-G.intro<VS_MS))drawSetupUI();drawVsIntro();requestAnimationFrame(frame);}
@@ -1677,6 +1677,9 @@ const WAL={ok:false,dead:false,
   async call(fn,args){try{await this.ensure();const w=await ONL.rpc(fn,args||{});this.set(w);return w||{};}catch(e){return{err:(e&&e.message)||'offline'};}},
   refresh(){if(this.on()){this.ok=false;this.call('my_wallet');}}};
 // ---- real online play (Supabase): the server owns the board; every move/battle is animated from server events
+addEventListener('error',e=>{if(ONL.on)ONL.log('error',{msg:String(e.message).slice(0,300),at:(e.lineno||0)+':'+(e.colno||0),st:String((e.error&&e.error.stack)||'').slice(0,600)});});
+addEventListener('unhandledrejection',e=>{if(ONL.on)ONL.log('error',{msg:String((e.reason&&e.reason.message)||e.reason).slice(0,300)});});
+document.addEventListener('visibilitychange',()=>{if(ONL.on)ONL.log(document.hidden?'left':'back',{});});
 const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,
   avail(){return PLAT!=='poki'&&AUTH.cfg();},
   // my side is always drawn at the bottom: blue players see the board turned around
@@ -1713,18 +1716,27 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     if(ev&&!old&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;if(n!=null)this.evN=n;this.seen.add(ek);this.q.push({ev,status:R.status,turn:R.turn});}
     if(R.status==='over')this.q.push({over:R.winner});},
   // build the local board so each piece knows its server id
-  begin(){this.on=true;for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
+  begin(){this.on=true;this.pf=null;this.log('device',{ua:navigator.userAgent.slice(0,200),scr:innerWidth+'x'+innerHeight,ratio:window.devicePixelRatio,canvas:cv.width+'x'+cv.height,plat:PLAT});for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
     pieces.forEach(p=>{if(p.team==='b')p.item=null;});},
   async ready(){const army={};pieces.filter(p=>p.team==='r').forEach(p=>army[p.sid]=p.item);this.waitArmy=true;G.busy=true;
     try{await this.rpc('submit_army',{m:this.m,army});this.fetch();}catch(e){this.waitArmy=false;G.busy=false;toastGame('Server error, try again');}},
   async send(p,r,c){G.busy=true;G.sel=null;G.moves=[];const s=this.team==='b'?{r:5-r,c:6-c}:{r,c};
-    try{await this.rpc('make_move',{m:this.m,piece:p.sid,to_r:s.r,to_c:s.c});this.fetch();}catch(e){G.busy=false;toastGame('Move not accepted');this.fetch();}},
+    try{await this.rpc('make_move',{m:this.m,piece:p.sid,to_r:s.r,to_c:s.c});this.fetch();}catch(e){this.log('refused',{msg:String((e&&e.message)||e).slice(0,200),piece:p.sid,r:s.r,c:s.c});G.busy=false;toastGame('Move not accepted');this.fetch();}},
   pick(el){if(this.sentPick)return;this.sentPick=true;this.rpc('pick_tie',{m:this.m,el}).then(()=>this.fetch(),()=>{this.sentPick=false;});},
   resign(){if(this.m&&this.on)this.rpc('resign',{m:this.m}).catch(()=>{});},
   emote(e){try{this.ch&&this.ch.send({type:'broadcast',event:'emo',payload:{e}});}catch(x){}},
+  // match diary: device, errors, stuck games and drawing speed (readable only by us, in table match_log)
+  log(what,info){if(!this.m||!AUTH.sb)return;try{AUTH.sb.rpc('log_client',{m:this.m,what,info}).then(()=>{},()=>{});}catch(e){}},
+  pf:null,
+  perf(now){if(document.hidden){this.pf=null;return;}let f=this.pf;if(!f){this.pf={t0:now,l:now,n:0,slow:0,max:0,bn:0,bt:0,stuck:0,sl:false};return;}
+    const d=now-f.l;f.l=now;f.n++;if(d>50)f.slow++;if(d>f.max)f.max=d;if(!battle.idle){f.bn++;f.bt+=d;}
+    // stuck: updates are waiting but nothing has moved forward for 25 seconds
+    if(this.q.length&&G.phase==='play'&&!G.over){if(f.ql!==this.q.length+'|'+this.evN){f.ql=this.q.length+'|'+this.evN;f.stuck=now;f.sl=false;}
+      else if(!f.sl&&now-f.stuck>25000){f.sl=true;this.log('stuck',{q:this.q.length,ev:this.q[0],n:this.evN,busy:!!G.busy,anim:!!G.anim,battle:!battle.idle,choose:battle.choose,inTie:this.inTie,sentPick:this.sentPick,picked:!!G.picked});}}else f.ql=null;
+    if(now-f.t0>=30000){this.log('speed',{fps:Math.round(f.n*1000/(now-f.t0)),battleFps:f.bt>500?Math.round(f.bn*1000/f.bt):null,slow:f.slow,longest:Math.round(f.max)});Object.assign(f,{t0:now,n:0,slow:0,max:0,bn:0,bt:0});}},
   idle(){return !G.anim&&battle.idle&&!G.zap&&!G.coin&&!G.over;},
   // put every piece where the server says it is (used when an update was missed)
-  sync(R){if(!R||!R.board)return;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(!p)continue;
+  sync(R){if(!R||!R.board)return;this.log('resync',{n:this.evN,ev:R.last_event});for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(!p)continue;
       if(sp.dead){p.dead=true;p.hide=true;continue;}const l=this.L(sp.r,sp.c);p.r=l.r;p.c=l.c;p.ox=p.oy=0;p.lift=0;p.busy=false;p.bn=0;p.pr=p.pc=null;
       if(sp.rev){p.rev=true;if(sp.item&&p.team==='b')p.item=sp.item;}}
     pieces=pieces.filter(p=>!p.dead);this.q=this.q.filter(x=>x.over!==undefined);G.sel=null;G.moves=[];G.busy=false;},
