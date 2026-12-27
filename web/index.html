@@ -1775,7 +1775,7 @@ const NET={bad:false,busy:null,okAt:0,
   on(){return PLAT!=='poki'&&!!AUTH.cfg();},
   async ping(){if(navigator.onLine===false)return false;const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{await fetch(TE.supabaseUrl+'/auth/v1/health?apikey='+TE.supabaseKey+'&t='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});return true;}catch(e){return false;}finally{clearTimeout(t);}},
   // a good answer counts for 20 seconds, so jumping between windows does not flood the server
-  check(){if(!this.on())return Promise.resolve(true);if(this.busy)return this.busy;if(!this.bad&&navigator.onLine!==false&&Date.now()-this.okAt<2e4)return Promise.resolve(true);return this.busy=(async()=>{let ok=await this.ping();if(!ok){await new Promise(r=>setTimeout(r,900));ok=await this.ping();}this.busy=null;if(ok)this.okAt=Date.now();ok?this.back():this.lost();return ok;})();},
+  check(now){if(!this.on())return Promise.resolve(true);if(this.busy)return this.busy;if(!now&&!this.bad&&navigator.onLine!==false&&Date.now()-this.okAt<2e4)return Promise.resolve(true);return this.busy=(async()=>{let ok=await this.ping();if(!ok){await new Promise(r=>setTimeout(r,900));ok=await this.ping();}this.busy=null;if(ok)this.okAt=Date.now();ok?this.back():this.lost();return ok;})();},
   lost(){this.bad=true;const m=HOME.mm;if(m&&m.real&&!m.found){HOME.mm=null;ONL.cancel();if(!m.friend){SAVE.coins+=m.arena.entry;save();}}
     if(SCENE==='game'&&STAKE&&!STAKE.real&&!ONL.on&&(G.phase!=='play'||TUT.on)&&!G.over){if(TUT.on){TUT.hush();TUT.on=0;setTimeout(()=>TUT.maybe(),1000);}else if(STAKE.online){SAVE.coins+=STAKE.entry;save();}goHome(true);}this.show();},
   back(){if(!this.bad)return;this.bad=false;const w=document.getElementById('netModal');if(w)w.remove();if(!WAL.ok)location.reload();},
@@ -2206,7 +2206,7 @@ function homeTap(x,y){layoutHome();const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(
   {const ty=homeY.top();if(x<OX+260&&Math.abs(y-(ty+34))<36){HOME.panel={type:'profile',t0:T};return;}}
   if(hit(HB.left)){press(HB.left);if(SAVE.arena>0){SAVE.arena--;HOME.slide=-140;save();}return;}
   if(hit(HB.right)){press(HB.right);if(SAVE.arena<ARENAS.length-1){SAVE.arena++;HOME.slide=140;save();}return;}
-  if((hit(HB.play)||hit(HB.cpu)||(HB.friend.y>0&&hit(HB.friend)))){if(NET.bad){NET.show();return;}NET.check();}
+  if((hit(HB.play)||hit(HB.cpu)||(HB.friend.y>0&&hit(HB.friend)))){if(NET.bad){NET.show();return;}NET.check(1);}
   if(hit(HB.play)){press(HB.play);if(lvlOf(SAVE.xp).l<A.lvl){toast(`Reach level ${A.lvl} to play here`);return;}if(SAVE.coins<A.entry){toast(`You need ${A.entry.toLocaleString('en-US')} coins for this arena`);return;}if(ONL.avail()){SAVE.coins-=A.entry;HOME.shown=SAVE.coins;save();HOME.mm={t0:T+150,real:true,botAt:9000+Math.random()*9000,arena:A,name:''};ONL.queue(A);return;}
     SAVE.coins-=A.entry;HOME.shown=SAVE.coins;save();HOME.mm={t0:T+150,wait:1300+Math.random()*1500,arena:A,name:NAMES[Math.floor(Math.random()*NAMES.length)]};return;}
   if(hit(HB.cpu)){press(HB.cpu);setTimeout(()=>startMatch('Computer',A,false),0);return;}
