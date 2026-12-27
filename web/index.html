@@ -1771,17 +1771,18 @@ const UPD={v:null,last:0,build:0,
     if(!LOAD.started||SCENE!=='home'||HOME.ad||document.getElementById('friendModal')||document.getElementById('nameModal')){clearTimeout(this.tm);this.tm=setTimeout(()=>this.show(),1500);return;}
     const w=dlg('updModal','New version!',['Update the game to keep playing.','Your coins and trophies are safe.'],[{t:'UPDATE',c:'green',f:()=>this.store()}]);if(w)w.lock=1;}};
 // The game needs the internet (owner's decision). Only the Poki build plays without it.
-const NET={bad:false,busy:null,
+const NET={bad:false,busy:null,okAt:0,
   on(){return PLAT!=='poki'&&!!AUTH.cfg();},
-  async ping(){if(navigator.onLine===false)return false;const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{await fetch(TE.supabaseUrl+'/auth/v1/health?t='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});return true;}catch(e){return false;}finally{clearTimeout(t);}},
-  check(){if(!this.on())return Promise.resolve(true);if(this.busy)return this.busy;return this.busy=(async()=>{let ok=await this.ping();if(!ok){await new Promise(r=>setTimeout(r,900));ok=await this.ping();}this.busy=null;ok?this.back():this.lost();return ok;})();},
+  async ping(){if(navigator.onLine===false)return false;const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);try{await fetch(TE.supabaseUrl+'/auth/v1/health?apikey='+TE.supabaseKey+'&t='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});return true;}catch(e){return false;}finally{clearTimeout(t);}},
+  // a good answer counts for 20 seconds, so jumping between windows does not flood the server
+  check(){if(!this.on())return Promise.resolve(true);if(this.busy)return this.busy;if(!this.bad&&navigator.onLine!==false&&Date.now()-this.okAt<2e4)return Promise.resolve(true);return this.busy=(async()=>{let ok=await this.ping();if(!ok){await new Promise(r=>setTimeout(r,900));ok=await this.ping();}this.busy=null;if(ok)this.okAt=Date.now();ok?this.back():this.lost();return ok;})();},
   lost(){this.bad=true;const m=HOME.mm;if(m&&m.real&&!m.found){HOME.mm=null;ONL.cancel();if(!m.friend){SAVE.coins+=m.arena.entry;save();}}
     if(SCENE==='game'&&STAKE&&!STAKE.real&&!ONL.on&&(G.phase!=='play'||TUT.on)&&!G.over){if(TUT.on){TUT.hush();TUT.on=0;setTimeout(()=>TUT.maybe(),1000);}else if(STAKE.online){SAVE.coins+=STAKE.entry;save();}goHome(true);}this.show();},
   back(){if(!this.bad)return;this.bad=false;const w=document.getElementById('netModal');if(w)w.remove();if(!WAL.ok)location.reload();},
   show(){if(!this.bad)return;clearTimeout(this.tm);
     if(LOAD.started&&SCENE==='home'&&!document.getElementById('netModal')){const w=dlg('netModal','No internet',['Tiny Elementals needs the internet.','Check your connection and try again.'],[{t:'TRY AGAIN',c:'green',f:d=>{d.bs[0].textContent='CHECKING…';this.check().then(ok=>{if(!ok)d.bs[0].textContent='TRY AGAIN';});}}]);if(w){w.lock=1;w.style.zIndex=30;}}
     this.tm=setTimeout(()=>{if(SCENE==='home'&&document.getElementById('netModal'))this.check();else this.show();},SCENE==='home'?5000:700);}};
-setTimeout(()=>NET.check(),400);addEventListener('offline',()=>NET.check());addEventListener('online',()=>NET.check());document.addEventListener('visibilitychange',()=>{if(!document.hidden)NET.check();});
+setTimeout(()=>NET.check(),400);addEventListener('offline',()=>NET.check());addEventListener('online',()=>NET.check());addEventListener('offline',()=>{NET.okAt=0;});document.addEventListener('visibilitychange',()=>{if(!document.hidden)NET.check();});
 setTimeout(()=>UPD.check(),2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)UPD.check();});
 if(PLAT==='android'){const hb=()=>setTimeout(()=>{try{const b=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SystemBars;if(b)b.hide({}).catch(()=>{});}catch(e){}},400);document.addEventListener('focusout',hb);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hb();});}
 if(PLAT==='android'){const onUrl=u=>{const m=/^com\.royolodev\.tinyelementals:\/\/room\/([A-Za-z0-9]{5})/.exec(u||'');if(m)setTimeout(()=>friendDlg(m[1].toUpperCase()),SCENE==='home'?100:2500);};
