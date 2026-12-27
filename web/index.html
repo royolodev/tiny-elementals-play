@@ -436,7 +436,7 @@ function drawBoard(){const th=THEMES[THEME];document.body.style.background=th.da
   if(G.phase&&G.phase!=='play'&&!ONL.waitArmy&&!(G.intro&&T-G.intro<VS_MS)){const msg={flag:'Place your flag!',trap:'Place your secret trap!',ready:'Ready?'}[G.phase];{const y=BY+ROWS*CH/2-CH/2+18,p=1+.03*Math.sin(T/260);ctx.save();ctx.translate(W/2,y);ctx.scale(p,p);ctx.textAlign='center';ctx.font='46px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='rgba(40,60,10,.75)';ctx.strokeText(msg,0,0);ctx.fillStyle='#fffbe0';ctx.fillText(msg,0,0);
       const sub={flag:'Tap the piece that will guard it',trap:'Tap the piece that hides the tornado',ready:''}[G.phase];ctx.font='600 20px Fredoka,Arial';ctx.lineWidth=6;ctx.strokeText(sub,0,34);ctx.fillStyle='#fffbe0';ctx.fillText(sub,0,34);ctx.restore();}
     if(G.phase!=='ready'){ctx.save();ctx.globalAlpha=.18+.12*Math.sin(T/250);ctx.fillStyle='#ffe066';ctx.fillRect(BX,BY+4*CH,COLS*CELL,2*CH);ctx.restore();}}
-  else if(!G.over)ribbon(G.turn==='r'?'YOUR TURN':"OPPONENT'S TURN",BY-30,G.turn==='r'?['#ff5a3a','#c21d0e']:['#4a8cff','#1d4fc0']);
+  else if(!G.over)ribbon(ONL.on&&G.holdS?'WAITING…':G.turn==='r'?'YOUR TURN':"OPPONENT'S TURN",BY-30,G.turn==='r'?['#ff5a3a','#c21d0e']:['#4a8cff','#1d4fc0']);
 }
 let trapFx=null;
 function drawTrap(x,y,sc,t){const im=IMG.v_tornado;if(!im)return;const h=74*sc,w=h*im.width/im.height;
@@ -448,7 +448,7 @@ function drawArrows(){if(!G.sel||G.busy)return;const p=G.sel;
     if(isDanger(p,m.r,m.c)){ctx.globalAlpha=.55;ctx.fillStyle='#e02020';ctx.beginPath();ctx.moveTo(30,0);ctx.lineTo(2,-26);ctx.lineTo(2,-12);ctx.lineTo(-28,-12);ctx.lineTo(-28,12);ctx.lineTo(2,12);ctx.lineTo(2,26);ctx.closePath();ctx.fill();ctx.restore();continue;}
     if(en){ctx.rotate(-Math.atan2(dy,dx)+T/1500);ctx.globalAlpha=.6;ctx.strokeStyle='#b8341f';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,34,0,7);ctx.stroke();for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(26,0);ctx.lineTo(42,0);ctx.stroke();}ctx.restore();continue;}
     {const th=THEMES[THEME];ctx.globalAlpha=th.arrowA||.32;ctx.fillStyle=th.arrow||'#2f4a18';if(th.arrow){ctx.strokeStyle='rgba(40,10,0,.6)';ctx.lineWidth=3;ctx.lineJoin='round';}}ctx.beginPath();ctx.moveTo(30,0);ctx.lineTo(2,-26);ctx.lineTo(2,-12);ctx.lineTo(-28,-12);ctx.lineTo(-28,12);ctx.lineTo(2,12);ctx.lineTo(2,26);ctx.closePath();ctx.fill();if(THEMES[THEME].arrow)ctx.stroke();ctx.restore();}}
-function drawReady(){drawGameToast();drawSetupClock();if(!(G.phase==='play'&&G.turn==='r'&&!G.busy&&!G.over&&!G.sel))return;const k=.5+.5*Math.sin(T/260);
+function drawReady(){drawGameToast();drawSetupClock();if(!(G.phase==='play'&&G.turn==='r'&&!G.busy&&!G.over&&!G.sel&&!(G.hold&&ONL.on)))return;const k=.5+.5*Math.sin(T/260);
   for(const p of pieces){if(p.team!=='r'||p.dead||p.hide||!legal(p).length)continue;const f=cellFeet(p.r,p.c);ctx.save();ctx.globalAlpha=.25+.25*k;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(f.x,f.y-6,26,8,0,0,7);ctx.stroke();ctx.restore();}}
 function drawBadges(){for(const p of pieces){if(1)continue;const c=pieceChar(p),bob=Math.sin(T/320+p.seed)*3;ctx.save();ctx.translate(c.x,c.y-104+(c.lift||0)+bob);
     const g=ctx.createRadialGradient(0,0,0,0,0,24);g.addColorStop(0,'rgba(255,240,180,.55)');g.addColorStop(1,'rgba(255,240,180,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.fill();
@@ -1074,14 +1074,14 @@ function tap(x,y){if(SCENE==='home'){homeTap(x,y);return;}if(G.intro&&T-G.intro<
     if(G.phase==='ready'&&Math.abs(x-STARTB.x)<STARTB.w/2&&Math.abs(y-STARTB.y)<STARTB.h/2){beginPlay('');if(!ONL.on&&Math.random()<.5)setTimeout(()=>sendEmote('b',Math.random()<.6?'Good luck!':'Hello!'),700);return;}
     if(G.phase==='ready'&&Math.abs(x-REDO.x)<REDO.w/2&&Math.abs(y-REDO.y)<REDO.h/2){G.phase='flag';return;}
     const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CH);setupTap(pieceAt(r,c));return;}
-  if(G.over||G.busy||G.turn!=='r'){if(battle&&battle.choose!=null&&!G.picked&&!ONL.sentPick){['fire','water','earth'].forEach((el,i)=>{const cx=W/2+(i-1)*150;if(Math.hypot(x-cx,y-540)<70&&G.pickR!==el){G.pickR=el;sfx('select');vibe(12);if(ONL.on)ONL.pick(el);}});}return;}
+  if(G.over||G.busy||G.hold||G.turn!=='r'){if(battle&&battle.choose!=null&&!G.picked&&!ONL.sentPick){['fire','water','earth'].forEach((el,i)=>{const cx=W/2+(i-1)*150;if(Math.hypot(x-cx,y-540)<70&&G.pickR!==el){G.pickR=el;sfx('select');vibe(12);if(ONL.on)ONL.pick(el);}});}return;}
   const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CH);if(r<0||r>=ROWS||c<0||c>=COLS){G.sel=null;G.moves=[];return;}
   const p=pieceAt(r,c);
   if(G.sel&&G.moves.some(m=>m.r===r&&m.c===c)){const s=G.sel;G.sel=null;G.moves=[];doMove(s,r,c);return;}
   if(p&&p.team==='r'){const m=legal(p);G.sel=m.length?p:null;G.moves=m;if(m.length)sfx('select');if(!m.length)p.react={t0:T,k:'flinch'};}else{G.sel=null;G.moves=[];}}
 // a short voice on every step: sorceresses use the female voices, wizards the male ones
 let _stepV='';function stepVoice(p){const f=(p.team==='b'?G.oppSkin:SAVE.skin)==='sorc',o=[1,2,3].map(i=>'step_'+(f?'f':'m')+i).filter(k=>k!==_stepV),k=o[Math.floor(Math.random()*o.length)];_stepV=k;sfx(k);}
-function doMove(p,r,c,fromServer){if(ONL.on&&!fromServer){ONL.send(p,r,c);return;}if(p.team==='r')p.moved=1;sfx('hop');stepVoice(p);G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
+function doMove(p,r,c,fromServer){if(ONL.on&&!fromServer){if(G.hold)return;ONL.send(p,r,c);return;}if(p.team==='r')p.moved=1;sfx('hop');stepVoice(p);G.autoMv=0;G.busy=true;G.started=true;G.last={fr:p.r,fc:p.c,r,c,team:p.team,t:T};const tgt=pieceAt(r,c),dr=r-p.r,dc=c-p.c;
   for(const q of pieces)if(q!==p&&q.team===p.team&&q.bn){q.bn=0;q.pr=q.pc=null;}
   const zap=!tgt&&isDanger(p,r,c);if(zap){p.bn=0;p.pr=p.pc=null;G.quiet=0;}else if(!tgt){p.bn=(r===p.pr&&c===p.pc)?(p.bn||0)+1:1;p.pr=p.r;p.pc=p.c;G.quiet=(G.quiet||0)+1;}else{p.bn=0;p.pr=p.pc=null;G.quiet=0;}
   G.anim={p,t0:T,dur:tgt?620:620,att:!!tgt,dr:tgt?dr*.85:dr,dc:tgt?dc*.85:dc,done:()=>{if(!tgt){p.r=r;p.c=c;p.ox=p.oy=0;if(zap)startZap(p);else endTurn();}else clash(p,tgt);}};p._dust=0;}
@@ -1107,7 +1107,7 @@ G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new ele
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
   b.tfb=null;b.tcol=null;b.choose=null;b.fb=null;b.hit=null;b.thrown=null;b.vEff=null;b.toss=null;r.expr=e.expr='calm';r.item=e.item=null;
   b.t=combo.tie?700+600+2300:700+600+1400;if(combo.tie){r.item=e.item=combo.a;}if(coin){G.coin={t0:T,w:W_.team};sfx('coinflip');}};
-function finishBattle(){voxStop();
+function finishBattle(){voxStop();if(ONL.on)ONL.saw();
   const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'){if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
   (G.pops=G.pops||[]).push({team:L_.team,t:T});
   if(combo.trap){L_.dead=true;L_.hide=true;W_.oy=0;W_.lift=0;trapFx=null;W_.rev=false;W_.seen=1;}
@@ -1159,14 +1159,14 @@ const GHV={};function drawSetupUI(){let anyH=false;const btn=(b,txt,main,off)=>{
   if(G.phase==='play'){if(!G.over&&battle.idle)btn(NEWB2,'Leave',false);}else{btn(NEWB,'Leave',false);if(!ONL.waitArmy)btn(SHUFB,'Shuffle',false);if(G.phase==='ready'&&!ONL.waitArmy){btn(REDO,'Redo',false);btn(STARTB,'START!',true);}}
   if(SCENE==='game'&&!G.hover)cv.style.cursor=anyH?'pointer':'default';}
 const TURN_STEPS=[15000,10000,6000];function turnMs(t){const m=(G.miss&&G.miss[t])||0;return TURN_STEPS[Math.min(m,2)];}
-function turnLeft(){if(G.phase!=='play'||G.over||G.busy||G.anim)return null;return Math.max(0,turnMs(G.turn)-(T-(G.turnT??T)));}
-function turnTimeout(){if(G.turn!=='r')return;const L=turnLeft();if(L===null||L>0)return;const own=pieces.filter(p=>p.team==='r'&&!p.dead&&legal(p).length);if(!own.length)return;
+function turnLeft(){if(G.hold&&ONL.on){G.turnT=T;return null;}if(G.phase!=='play'||G.over||G.busy||G.anim)return null;return Math.max(0,turnMs(G.turn)-(T-(G.turnT??T)));}
+function turnTimeout(){if(G.turn!=='r'||(G.hold&&ONL.on))return;const L=turnLeft();if(L===null||L>0)return;const own=pieces.filter(p=>p.team==='r'&&!p.dead&&legal(p).length);if(!own.length)return;
   G.miss=G.miss||{};G.miss.r=(G.miss.r||0)+1;if(G.miss.r>=3){G.sel=null;G.moves=[];toastGame('You ran out of time 3 times');ONL.resign();gameOver('b');return;}
   const p=own[Math.floor(Math.random()*own.length)],m0=legal(p),m1=m0.filter(q=>!isDanger(p,q.r,q.c)),m=m1.length?m1:m0,mv=m[Math.floor(Math.random()*m.length)];G.sel=null;G.moves=[];toastGame(G.miss.r===1?'Time\'s up! Next turn: 10 seconds':'Time\'s up again! Next turn: 6 seconds');G.autoMv=1;doMove(p,mv.r,mv.c);}
 function toastGame(t){G.toast={t,t0:T};}
 function drawGameToast(){const q=G.toast;if(!q)return;const a=T-q.t0;if(a>2200){G.toast=null;return;}ctx.save();ctx.globalAlpha=Math.min(1,a/150,(2200-a)/300);ctx.font='22px "Lilita One",Arial';const w=ctx.measureText(q.t).width+40;
   ctx.fillStyle='rgba(30,16,70,.9)';rrect(W/2-w/2,BY+ROWS*CH/2-24,w,48,24);ctx.fill();ctx.strokeStyle='#f6d47a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(q.t,W/2,BY+ROWS*CH/2+8);ctx.restore();}
-function drawWaitTurn(){if(ONL.on&&ONL.waitArmy){ctx.save();ctx.globalAlpha=.9;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();return;}if(G.turn!=='b'||G.over||G.anim||!battle.idle||G.phase!=='play'||T-(G.turnT||T)<7000)return;ctx.save();ctx.globalAlpha=.85;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();}
+function drawWaitTurn(){if(ONL.on&&(ONL.waitArmy||G.holdS)){ctx.save();ctx.globalAlpha=.9;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();return;}if(G.turn!=='b'||G.over||G.anim||!battle.idle||G.phase!=='play'||T-(G.turnT||T)<7000)return;ctx.save();ctx.globalAlpha=.85;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();}
 function drawPops(){if(!G.pops)return;G.pops=G.pops.filter(p=>T-p.t<1400);for(const p of G.pops){const u=(T-p.t)/1400,y=(p.team==='b'?M.cb+30*M.k:M.cr+30*M.k)-u*40;ctx.save();ctx.globalAlpha=u<.8?1:(1-u)/.2;ctx.textAlign='center';ctx.font='34px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='#3a0a00';ctx.strokeText('-1',W-140,y);ctx.fillStyle='#ff6a4a';ctx.fillText('-1',W-140,y);ctx.restore();}}
 const PLAYB={x:W/2,y:786,w:240,h:62},ADB={x:W/2,y:712,w:330,h:56};
 function star5(x,y,r,rot){ctx.beginPath();for(let i=0;i<10;i++){const a=rot+i*Math.PI/5-Math.PI/2,rr=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}ctx.closePath();}
@@ -1782,7 +1782,7 @@ const WAL={ok:false,dead:false,
 addEventListener('error',e=>{if(ONL.on)ONL.log('error',{msg:String(e.message).slice(0,300),at:(e.lineno||0)+':'+(e.colno||0),st:String((e.error&&e.error.stack)||'').slice(0,600)});});
 addEventListener('unhandledrejection',e=>{if(ONL.on)ONL.log('error',{msg:String((e.reason&&e.reason.message)||e.reason).slice(0,300)});});
 document.addEventListener('visibilitychange',()=>{if(ONL.on)ONL.log(document.hidden?'left':'back',{});});
-const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,mine:null,want:null,picking:false,
+const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,poll:0,turnAt:0,claimAt:0,inTie:false,sentPick:false,waitArmy:false,mine:null,want:null,picking:false,seenN:0,oppSeen:0,oppCan:false,curN:0,curT:0,
   avail(){return PLAT!=='poki'&&AUTH.cfg();},
   // my side is always drawn at the bottom: blue players see the board turned around
   L(r,c){return this.team==='b'?{r:5-r,c:6-c}:{r,c};},
@@ -1800,8 +1800,9 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
   async joinRoom(code){try{await this.auth();this.reset();const id=await this.rpc('join_room',{code});this.m=id;
       const {data}=await AUTH.sb.from('matches').select('arena').eq('id',id).maybeSingle();this.arena=ARENAS.find(a=>a.theme===(data&&data.arena))||ARENAS[0];this.listen();await this.fetch();return true;}
     catch(e){this.reset();return /not found|own room/.test((e&&e.message)||'')?'nf':'err';}},
-  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{opp:null,oppId:null,evKey:'',evN:0,seen:new Set(),on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false,mine:null,want:null,picking:false});},
+  reset(){if(this.ch){try{AUTH.sb.removeChannel(this.ch);}catch(e){}}clearInterval(this.poll);Object.assign(this,{opp:null,oppId:null,evKey:'',evN:0,seen:new Set(),on:false,m:null,team:null,ch:null,key:'',q:[],last:null,joined:false,oppName:null,inTie:false,sentPick:false,waitArmy:false,mine:null,want:null,picking:false,seenN:0,oppSeen:0,oppCan:false,curN:0,curT:0});},
   listen(){const sb=AUTH.sb;this.ch=sb.channel('m:'+this.m).on('postgres_changes',{event:'UPDATE',schema:'public',table:'matches',filter:'id=eq.'+this.m},pl=>this.row(pl.new))
+      .on('broadcast',{event:'seen'},pl=>{const n=pl.payload&&+pl.payload.n;this.oppCan=true;if(n>(this.oppSeen||0))this.oppSeen=n;})
       .on('broadcast',{event:'emo'},pl=>{if(this.on&&pl.payload&&!(this.blocked&&this.blocked[this.oppId]))sendEmote('b',pl.payload.e);}).subscribe();
     clearInterval(this.poll);this.poll=setInterval(()=>this.fetch(),2500);},
   async fetch(){if(!this.m)return;try{const {data}=await AUTH.sb.from('matches').select('*').eq('id',this.m).maybeSingle();if(data)this.row(data);}catch(e){}},
@@ -1820,7 +1821,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
   // build the local board so each piece knows its server id
   begin(){this.on=true;this.pf=null;this.log('device',{ua:navigator.userAgent.slice(0,200),scr:innerWidth+'x'+innerHeight,ratio:window.devicePixelRatio,canvas:cv.width+'x'+cv.height,plat:PLAT});for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
     pieces.forEach(p=>{if(p.team==='b')p.item=null;});},
-  async ready(){const army={};pieces.filter(p=>p.team==='r').forEach(p=>army[p.sid]=p.item);this.waitArmy=true;G.busy=true;
+  async ready(){this.hello();const army={};pieces.filter(p=>p.team==='r').forEach(p=>army[p.sid]=p.item);this.waitArmy=true;G.busy=true;
     try{await this.rpc('submit_army',{m:this.m,army});this.fetch();}catch(e){this.waitArmy=false;G.busy=false;toastGame('Server error, try again');}},
   // my own move starts at once and the server confirms it in the background. A step onto an empty square is played to the end;
   // an attack jumps and waits in the air for the result, because only the server knows what the enemy holds
@@ -1833,16 +1834,22 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
   // the server's answer to my own move: true when it is already being shown
   echo(ev){const x=this.mine;if(!x)return false;const same=(ev.piece||ev.att)===x.piece&&(x.def?ev.def===x.def:ev.r===x.r&&ev.c===x.c);
     if(!same){this.undo();return false;}
-    const ms=Date.now()-x.t0;this.lat=this.lat||[];this.lat.push(ms);
+    this.hello();const ms=Date.now()-x.t0;this.lat=this.lat||[];this.lat.push(ms);
     if(x.def){const d=this.bySid(ev.def);if(!d){this.undo();return false;}
       if(d.team==='b')d.item=ev.kind==='trap'?'air':ev.kind==='flag'?'flag':ev.kind==='tie'?ev.item:ev.def_item;
       if(ev.kind==='tie'){this.inTie=true;this.sentPick=false;this.want=null;}}
-    this.mine=null;this.turnAt=Date.now();return true;},
+    if(x.def){this.curN=+ev.n||0;this.curT=Date.now();}this.mine=null;this.turnAt=Date.now();return true;},
   // tie: every choice goes to the server at once. The server resolves the tie the moment both players have chosen;
   // until then a new choice replaces the old one. One message at a time, so the last choice is always the last to arrive
   pick(el){this.want=el;if(this.picking)return;const m=this.m;this.picking=true;const go=async()=>{let sent=null;
       while(this.m===m&&this.inTie&&this.want&&this.want+this.evN!==sent){const w=this.want,n=this.evN;try{await this.rpc('pick_tie',{m,el:w});sent=w+n;}catch(e){if(/no tie/.test((e&&e.message)||''))break;await new Promise(r=>setTimeout(r,700));}}
       this.picking=false;if(this.m===m)this.fetch();};go();},
+  // a skipped battle: whoever finished first waits on the board until the other player has watched it too.
+  // each phone tells the other "I have seen battle n"; if it never comes, the wait ends by itself
+  // (16 s after the battle began; 9 s when the other phone has not sent any, for example an older version)
+  hello(){try{this.ch&&this.ch.send({type:'broadcast',event:'seen',payload:{n:this.seenN||0}});}catch(e){}}, // tells the other phone that this version sends these messages
+  saw(){this.seenN=this.curN||0;const say=()=>{try{this.ch&&this.ch.send({type:'broadcast',event:'seen',payload:{n:this.seenN}});}catch(e){}};say();setTimeout(()=>{if(this.on)say();},700);},
+  holding(){return !!(this.on&&!G.over&&battle.idle&&!G.anim&&this.seenN&&(this.oppSeen||0)<this.seenN&&Date.now()-(this.curT||0)<(this.oppCan?16000:9000));},
   resign(){if(this.m&&this.on)this.rpc('resign',{m:this.m}).catch(()=>{});},
   emote(e){try{this.ch&&this.ch.send({type:'broadcast',event:'emo',payload:{e}});}catch(x){}},
   // match diary: device, errors, stuck games and drawing speed (readable only by us, in table match_log)
@@ -1862,19 +1869,18 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     pieces=pieces.filter(p=>!p.dead);this.q=this.q.filter(x=>x.over!==undefined);G.sel=null;G.moves=[];G.busy=false;},
   inSync(R){if(!R||!R.board)return true;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(sp.dead){if(p)return false;continue;}if(!p)return false;const l=this.L(sp.r,sp.c);if(p.r!==l.r||p.c!==l.c)return false;}return true;},
   tick(){if(!this.on||G.phase!=='play')return;
-    // the opponent skipped this battle and has already moved: finish the replay quickly so both players see the same moment
-    if(this.q.length&&this.q[0].ev&&canSkip())battle.fast=1;
+    G.hold=this.holding();if(!G.hold)G.holdT=0;else if(!G.holdT)G.holdT=T;G.holdS=G.hold&&T-G.holdT>350; // a short gap is not shown
     // a tie is being decided: the server's answer gives both picks
     if(this.inTie&&battle.choose!=null&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
         if(ev.kind==='tie'){G.pickR=G.pickB=ev.item;}else{const mine=a&&a.team==='r'?ev.att_item:ev.def_item,theirs=a&&a.team==='r'?ev.def_item:ev.att_item;G.pickR=mine;G.pickB=theirs;
           if(ev.coin){const w=this.bySid(ev.winner);G.forceCoin=w?w.team:null;}}
-        this.sentPick=false;this.want=null;G.picked=true;G.waitT=T;if(ev.kind!=='tie')this.inTie=false;return;}}
+        this.sentPick=false;this.want=null;this.curN=+ev.n||0;this.curT=Date.now();G.picked=true;G.waitT=T;if(ev.kind!=='tie')this.inTie=false;return;}}
     if(this.q.length&&this.idle()){const x=this.q.shift();
       if(x.over!==undefined){if(!G.over){const w=x.over;toastGame(w==='d'?'Draw':'Game over');gameOver(w==='d'?'d':this.lt(w));}return;}
       const ev=x.ev,mover=this.bySid(ev.piece||ev.att);if(!mover){this.sync(this.last);return;}G.turn=mover.team;
       const adj=(r,c)=>Math.abs(mover.r-r)+Math.abs(mover.c-c)===1;
       if(ev.kind==='move'||ev.kind==='zap'){const l=this.L(ev.r,ev.c);if(!adj(l.r,l.c)||pieceAt(l.r,l.c)){this.sync(this.last);return;}doMove(mover,l.r,l.c,1);}
-      else{const d=this.bySid(ev.def);if(!d||d===mover||!adj(d.r,d.c)){this.sync(this.last);return;}if(mover.team==='b')mover.item=ev.att_item||ev.item;
+      else{const d=this.bySid(ev.def);if(!d||d===mover||!adj(d.r,d.c)){this.sync(this.last);return;}this.curN=+ev.n||0;this.curT=Date.now();if(mover.team==='b')mover.item=ev.att_item||ev.item;
         if(d.team==='b')d.item=ev.kind==='trap'?'air':ev.kind==='flag'?'flag':ev.kind==='tie'?ev.item:ev.def_item;
         if(ev.kind==='tie'){this.inTie=true;this.sentPick=false;this.want=null;}doMove(mover,d.r,d.c,1);}
       this.turnAt=Date.now();return;}
