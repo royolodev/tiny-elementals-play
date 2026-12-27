@@ -1759,11 +1759,25 @@ const AUTH={user:null,busy:false,syncing:false,sb:null,tm:0,
 setTimeout(()=>AUTH.init(),300);setTimeout(()=>WAL.boot(),1200);
 // Android app: an invite link opens com.royolodev.tinyelementals://room/CODE
 setTimeout(()=>ADM.init(),1500);
+// Android: "new version" screen. version.json (public site) says the newest version in the store and the oldest one still allowed to play.
+// No connection or a broken file never blocks anyone.
+const UPD={v:null,last:0,build:0,
+  async check(){if(PLAT!=='android'||!TE.versionUrl)return;const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(!A||!A.getInfo)return;
+    if(Date.now()-this.last<6e5)return;this.last=Date.now();
+    try{this.build=parseInt((await A.getInfo()).build,10)||0;const r=await fetch(TE.versionUrl+'?t='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw 0;this.v=(await r.json()).android||null;this.show();}catch(e){this.last=0;}},
+  must(){return !!(this.v&&this.build&&this.v.min>this.build);},
+  store(){location.href='market://details?id='+(TE.appScheme||'com.royolodev.tinyelementals');},
+  show(){const v=this.v;if(!v||!this.build||!(v.latest>this.build))return;
+    if(!LOAD.started||SCENE!=='home'||HOME.ad||document.getElementById('friendModal')){clearTimeout(this.tm);this.tm=setTimeout(()=>this.show(),1500);return;}
+    const must=this.must();if(!must){let k='';try{k=localStorage.getItem('te_upd')||'';}catch(e){}const today=v.latest+':'+new Date().toDateString();if(k===today)return;try{localStorage.setItem('te_upd',today);}catch(e){}}
+    const w=dlg('updModal','New version!',[must?'Update the game to keep playing.':'A new version of the game is ready.','Your coins and trophies are safe.'],
+      [{t:'UPDATE',c:'green',f:()=>this.store()}].concat(must?[]:[{t:'LATER',c:'gray'}]));if(w)w.lock=must;}};
+setTimeout(()=>UPD.check(),2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)UPD.check();});
 if(PLAT==='android'){const hb=()=>setTimeout(()=>{try{const b=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SystemBars;if(b)b.hide({}).catch(()=>{});}catch(e){}},400);document.addEventListener('focusout',hb);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hb();});}
 if(PLAT==='android'){const onUrl=u=>{const m=/^com\.royolodev\.tinyelementals:\/\/room\/([A-Za-z0-9]{5})/.exec(u||'');if(m)setTimeout(()=>friendDlg(m[1].toUpperCase()),SCENE==='home'?100:2500);};
   try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A){
     // Android back button: in a match nothing is lost by accident; on a side page go to Battle; on Battle leave the app
-    A.addListener('backButton',()=>{if(HOME.ad)return;if(SCENE!=='home'){toastGame('Tap Leave to quit the match');return;}if(curTab()!==TAB_BATTLE){goTab(TAB_BATTLE);return;}try{A.minimizeApp();}catch(e){}});
+    A.addListener('backButton',()=>{if(HOME.ad)return;const um=document.getElementById('updModal');if(um){if(um.lock)try{A.minimizeApp();}catch(e){}else um.remove();return;}if(SCENE!=='home'){toastGame('Tap Leave to quit the match');return;}if(curTab()!==TAB_BATTLE){goTab(TAB_BATTLE);return;}try{A.minimizeApp();}catch(e){}});
     A.addListener('appUrlOpen',ev=>onUrl(ev&&ev.url));A.getLaunchUrl().then(r=>onUrl(r&&r.url)).catch(()=>{});}}catch(e){}}{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);
  if(PLAT==='poki')setTimeout(()=>{try{const r=(window.PokiSDK&&PokiSDK.getURLParam&&PokiSDK.getURLParam('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(r.length===5&&ONL.avail())friendDlg(r);}catch(e){}},2500);}
 // ---- coins live on the server (store builds). Poki keeps them in the local save.
@@ -2250,7 +2264,7 @@ function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;s
 const CPU_REWARD=15;
 function goHome(skipInter){HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';G.over=null;battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={UPD,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
