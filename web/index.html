@@ -1427,10 +1427,13 @@ function dlg(id,title,body,btns){if(document.getElementById(id))return null;cons
   wrap.addEventListener('pointerdown',e=>{if(e.target===wrap&&!wrap.lock)close();});return wrap;}
 // a real player: their real numbers, report and block
 function playerDlg(p){if(!p||!p.u)return;const say=t=>{if(SCENE==='home')toast(t);else toastGame(t);},hide=()=>{for(const k in RANKS)delete RANKS[k];};
-  const L=[`Level ${p.lv||1} · ${(p.t||0).toLocaleString('en-US')} trophies`];if(p.g!=null)L.push(`${p.g} games · ${p.wr||0}% wins`);
+  const L=[`Level ${p.lv||1} · ${(p.t||0).toLocaleString('en-US')} trophies`];if(p.g!=null)L.push(`${p.g} game${p.g===1?'':'s'} played`);
   const rep=why=>d=>{d.close();ONL.rpc('report_player',{who:p.u,why}).then(()=>say('Thanks, we will check it'),()=>say('Could not send, try again'));};
-  dlg('playerModal',p.n,L,[{t:'REPORT NAME',c:'blue',f:rep('name')},{t:'REPORT CHEATING',c:'blue',f:rep('cheating')},
-    {t:'BLOCK PLAYER',c:'red',f:d=>{d.close();ONL.rpc('block_player',{who:p.u}).then(()=>{(ONL.blocked=ONL.blocked||{})[p.u]=1;hide();say('Blocked: you will not meet again');},()=>say('Could not block, try again'));}},{t:'CLOSE',c:'gray'}]);}
+  // Google Play wants a way to report and block wherever players see names that others wrote: kept, but only as a small line
+  const w=dlg('playerModal',p.n,L,[{t:'CLOSE',c:'gray'}]);if(!w)return;const a=document.createElement('div');a.textContent='Report or block';a.dataset.more=1;
+  a.style.cssText='margin:12px auto 0;padding:8px;font-size:14px;color:#c8b4ee;text-decoration:underline;cursor:pointer;width:max-content';w.firstElementChild.appendChild(a);
+  a.onclick=()=>{w.remove();dlg('playerModal',p.n,'Report a bad name or cheating, or block this player so you never meet again.',[{t:'REPORT NAME',c:'blue',f:rep('name')},{t:'REPORT CHEATING',c:'blue',f:rep('cheating')},
+    {t:'BLOCK PLAYER',c:'red',f:d=>{d.close();ONL.rpc('block_player',{who:p.u}).then(()=>{(ONL.blocked=ONL.blocked||{})[p.u]=1;hide();say('Blocked: you will not meet again');},()=>say('Could not block, try again'));}},{t:'CLOSE',c:'gray'}]);};}
 // the opponent's card during a match
 function oppDlg(){if(ONL.on&&ONL.oppId){const o=ONL.opp||{};playerDlg({u:ONL.oppId,n:G.oppName||'Opponent',t:o.tr||0,lv:o.lv,g:o.g,wr:o.g?Math.round(100*o.w/o.g):0});return;}}
 // delete my account, only mine, for good
