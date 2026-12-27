@@ -1507,7 +1507,8 @@ const ACH=[
 const ARENA_EMO=[[1,8],[2,9],[3,12]];
 function achS(){if(!SAVE.ach||typeof SAVE.ach!=='object')SAVE.ach={c:{},d:[]};SAVE.ach.c=SAVE.ach.c||{};SAVE.ach.d=SAVE.ach.d||[];return SAVE.ach;}
 function achBump(ev,n){const A=achS();A.c[ev]=(A.c[ev]||0)+(n||1);}
-function achVal(a){if(a.st)return SAVE[a.st]||0;return achS().c[a.ev]||0;}
+function achVal(a){if(a.c&&SAVE.sg&&WAL.on()){if(a.st==='games')return SAVE.sg.g;if(a.id==='online25')return SAVE.sg.o;} // coins are paid by the server's own count
+  if(a.st)return SAVE[a.st]||0;return achS().c[a.ev]||0;}
 function achReady(){const A=achS();return ACH.filter(a=>!A.d.includes(a.id)&&achVal(a)>=a.n).length;}
 function grantEmoteK(k,delay){const own=emOwned();if(own.includes(k))return false;own.push(k);save();HOME.newEmo={k,t0:T+(delay||0)};setTimeout(()=>sfx('reward'),delay||0);return true;}
 function arenaEmoCheck(){const l=lvlOf(SAVE.xp).l;SAVE.arEmo=SAVE.arEmo||[];for(const [ai,k] of ARENA_EMO){if(l>=ARENAS[ai].lvl&&!SAVE.arEmo.includes(ai)){SAVE.arEmo.push(ai);if(grantEmoteK(k,400))toast(`${ARENAS[ai].name} unlocked: special emote!`);save();return;}}}
@@ -1714,9 +1715,22 @@ const AUTH={user:null,busy:false,syncing:false,sb:null,tm:0,
   avail(){return PLAT!=='poki';},
   apple(){try{return !!(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='ios');}catch(e){return false;}},
   async lib(){if(this.sb)return this.sb;if(!this.cfg())return null;if(!window.supabase){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=TE.supabaseLib||'assets/lib/supabase.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});}
-    this.sb=window.supabase.createClient(TE.supabaseUrl,TE.supabaseKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce',storageKey:TEST_SLOT?'te-auth-'+TEST_SLOT:undefined}});
+    // the login used to be stored under the name "undefined" by mistake: move it to a proper name without losing anyone's login
+    try{const L=localStorage;if(!TEST_SLOT&&!L.getItem(this.key())&&L.getItem('undefined')){L.setItem(this.key(),L.getItem('undefined'));L.removeItem('undefined');}}catch(e){}
+    this.sb=window.supabase.createClient(TE.supabaseUrl,TE.supabaseKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce',storageKey:this.key()}});
     this.sb.auth.onAuthStateChange((ev,ses)=>{this.setUser(ses&&ses.user);});return this.sb;},
   setUser(u){const was=this.user&&this.user.id;this.user=u?{id:u.id,email:u.email,anon:!!u.is_anonymous,name:(u.user_metadata&&(u.user_metadata.full_name||u.user_metadata.name))||u.email}:null;if(this.user&&this.user.id!==was)this.pull();},
+  // the one place that may create a guest. After an hour away the saved login must first be renewed, which can take seconds on a slow
+  // network: wait for it, and never replace an existing account because the network is slow or missing
+  gp:null,
+  guest(){if(this.user)return Promise.resolve();if(this.gp)return this.gp;this.gp=(async()=>{const sb=await this.lib();const {data,error}=await sb.auth.getSession();
+      if(data&&data.session){this.setUser(data.session.user);return;}
+      if(this.user)return;if(error&&!/refresh token|session.*(missing|not found)/i.test(error.message||''))throw error;
+      if(this.saved())throw new Error('login not ready');
+      const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;this.setUser(r.data.user);})().finally(()=>{this.gp=null;});return this.gp;},
+  // is a login still stored on this device?
+  saved(){try{return !!localStorage.getItem(this.key());}catch(e){return false;}},
+  key(){return TEST_SLOT?'te-auth-'+TEST_SLOT:'te-auth';},
   async init(){if(!this.avail()||!this.cfg())return;try{const sb=await this.lib();if(/identity_already_exists|already linked/.test(decodeURIComponent(location.href))){history.replaceState(null,'',location.pathname);await sb.auth.signOut();toast('Signing in to your Google account…');setTimeout(()=>this.signIn('google'),600);return;}const {data}=await sb.auth.getSession();this.setUser(data&&data.session&&data.session.user);}catch(e){}},
   async signIn(prov){prov=prov||'google';if(!this.cfg()){toast('Sign-in is coming soon');return;}this.busy=true;try{const sb=await this.lib();
       const cap=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform(),link=this.user&&this.user.anon,go=o=>link?sb.auth.linkIdentity(o):sb.auth.signInWithOAuth(o);
@@ -1755,10 +1769,10 @@ if(PLAT==='android'){const onUrl=u=>{const m=/^com\.royolodev\.tinyelementals:\/
 const WAL={ok:false,dead:false,
   on(){return PLAT!=='poki'&&AUTH.cfg()&&!this.dead;},
   // at start: if the server can't be reached at all, this session keeps coins locally (they are replaced by the server balance next time)
-  async boot(){if(!this.on())return;try{await this.ensure();}catch(e){this.dead=true;}},
-  async ensure(){await AUTH.lib();if(!AUTH.user){const {data,error}=await AUTH.sb.auth.signInAnonymously();if(error)throw error;AUTH.setUser(data.user);}
-    if(!this.ok){const w=SAVE.walImp?await ONL.rpc('my_wallet',{}):await ONL.rpc('import_coins',{n:SAVE.coins|0,st:SAVE.cw|0});SAVE.walImp=1;this.ok=true;this.set(w);this.syncProfile();}},
-  set(w){if(w&&typeof w.coins==='number'){SAVE.coins=w.coins;if(typeof w.stars==='number')SAVE.cw=w.stars;if(typeof w.trophies==='number')SAVE.tr=w.trophies;save();}},
+  async boot(){if(!this.on())return;try{await this.ensure();}catch(e){if(!AUTH.saved())this.dead=true;}},
+  async ensure(){await AUTH.lib();await AUTH.guest();
+    if(!this.ok){const w=SAVE.walImp?await ONL.rpc('my_wallet',{}):await ONL.rpc('import_coins',{n:SAVE.coins|0,st:SAVE.cw|0});SAVE.walImp=1;this.ok=true;this.set(w);if(SAVE.gsy!==AUTH.user.id){try{this.set(await ONL.rpc('sync_games',{n:SAVE.games|0}));SAVE.gsy=AUTH.user.id;save();}catch(e){}}this.syncProfile();}},
+  set(w){if(w&&typeof w.coins==='number'){SAVE.coins=w.coins;if(typeof w.stars==='number')SAVE.cw=w.stars;if(typeof w.trophies==='number')SAVE.tr=w.trophies;if(typeof w.games==='number')SAVE.sg={g:w.games,o:w.onw|0};save();}},
   // name, look and level shown to others in the ranks
   async syncProfile(){try{await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20),skin:SAVE.skin==='sorc'?'sorc':'wiz',lvl:Math.min(99,lvlOf(SAVE.xp).l)}).eq('user_id',AUTH.user.id);}catch(e){}},
   // run a coin function on the server; returns its answer, or {err} if it failed
@@ -1776,10 +1790,10 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
   bySid(id){return pieces.find(p=>p.sid===id&&!p.dead);},
   async rpc(fn,args){const {data,error}=await AUTH.sb.rpc(fn,args);if(error)throw error;return data;},
   async queue(arena){
-    try{await AUTH.lib();if(!AUTH.user){const {data,error}=await AUTH.sb.auth.signInAnonymously();if(error)throw error;AUTH.setUser(data.user);}try{await this.rpc('ensure_profile',{});await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20)}).eq('user_id',AUTH.user.id);}catch(e){}
+    try{await AUTH.lib();await AUTH.guest();try{await this.rpc('ensure_profile',{});await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20)}).eq('user_id',AUTH.user.id);}catch(e){}
       this.reset();this.arena=arena;const id=await this.rpc('find_match',{arena_name:arena.theme,entry_coins:arena.entry});this.m=id;WAL.refresh();this.listen();await this.fetch();return true;}
     catch(e){console.warn('online unavailable',e);this.reset();return false;}},
-  async auth(){await AUTH.lib();if(!AUTH.user){const {data,error}=await AUTH.sb.auth.signInAnonymously();if(error)throw error;AUTH.setUser(data.user);}
+  async auth(){await AUTH.lib();await AUTH.guest();
     try{await this.rpc('ensure_profile',{});await AUTH.sb.from('profiles').update({name:(SAVE.name||'Player').slice(0,20)}).eq('user_id',AUTH.user.id);}catch(e){}},
   // play with a friend: a room with a 5-letter code, no coins or trophies
   async createRoom(arena){try{await this.auth();this.reset();this.arena=arena;const r=await this.rpc('create_room',{arena_name:arena.theme});this.m=r.id;this.listen();return r.code;}catch(e){this.reset();return null;}},
@@ -1848,6 +1862,8 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     pieces=pieces.filter(p=>!p.dead);this.q=this.q.filter(x=>x.over!==undefined);G.sel=null;G.moves=[];G.busy=false;},
   inSync(R){if(!R||!R.board)return true;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(sp.dead){if(p)return false;continue;}if(!p)return false;const l=this.L(sp.r,sp.c);if(p.r!==l.r||p.c!==l.c)return false;}return true;},
   tick(){if(!this.on||G.phase!=='play')return;
+    // the opponent skipped this battle and has already moved: finish the replay quickly so both players see the same moment
+    if(this.q.length&&this.q[0].ev&&canSkip())battle.fast=1;
     // a tie is being decided: the server's answer gives both picks
     if(this.inTie&&battle.choose!=null&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
         if(ev.kind==='tie'){G.pickR=G.pickB=ev.item;}else{const mine=a&&a.team==='r'?ev.att_item:ev.def_item,theirs=a&&a.team==='r'?ev.def_item:ev.att_item;G.pickR=mine;G.pickB=theirs;
