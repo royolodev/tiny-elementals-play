@@ -53,12 +53,15 @@ const W=720,H=900,COLS=7,ROWS=6,CELL=86,BX=(W-COLS*CELL)/2;let CH=86,BY=184,BS=.
   P.restore=function(){if(this._fs&&this._fs.length)this._fl=this._fs.pop();return rs.call(this);};
   P.drawImage=function(im,...a){return di.call(this,this._fl?tint(im,this._fl):im,...a);};})();
 const cv=document.getElementById('c'),mctx=cv.getContext('2d');let ctx=mctx;const oc=document.createElement('canvas'),octx=oc.getContext('2d');
-let dpr=1,H2=900,OY=0,OX=0,VW=720,BTNS=false;function fit(){const box=cv.parentElement.getBoundingClientRect(),vw=box.width||innerWidth,vh=box.height||innerHeight;
+const INS={t:1e9,b:1e9};let dpr=1,H2=900,OY=0,OX=0,VW=720,BTNS=false;function fit(){const box=cv.parentElement.getBoundingClientRect(),vw=box.width||innerWidth,vh=box.height||innerHeight;
   VW=vw/vh<.75?660:720;OX=(W-VW)/2;  // on phones, crop the empty side margins so everything is drawn ~10% bigger
   H2=Math.round(Math.max(900,Math.min(1700,VW*vh/vw)));OY=(H2-900)/2;const dw=Math.min(vw,vh*VW/H2);
   dpr=Math.min(2,window.devicePixelRatio||1)*dw/VW;const nw=Math.round(VW*dpr),nh=Math.round(H2*dpr);if(cv.width!==nw||cv.height!==nh){cv.width=oc.width=nw;cv.height=oc.height=nh;}cv.style.width=dw+'px';cv.style.height=(dw*H2/VW)+'px';
   // notch / rounded corners: how much of the canvas (in canvas units) must stay free of buttons at the top and bottom
-  const cs=getComputedStyle(document.getElementById('safe')),off=Math.max(0,(vh-dw*H2/VW)/2),u=VW/dw;IT=Math.max(0,(parseFloat(cs.paddingTop)||0)-off)*u;IB=Math.max(0,(parseFloat(cs.paddingBottom)||0)-off)*u;
+  const cs=getComputedStyle(document.getElementById('safe')),off=Math.max(0,(vh-dw*H2/VW)/2),u=VW/dw;let pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0;
+  // Android: when the phone's bars peek in after a swipe the game stays where it is (only the notch counts, not a passing bar)
+  if(PLAT==='android'&&document.documentElement.style.getPropertyValue('--safe-area-inset-top')){INS.t=pt=Math.min(INS.t,pt);INS.b=pb=Math.min(INS.b,pb);}
+  IT=Math.max(0,pt-off)*u;IB=Math.max(0,pb-off)*u;
   layoutMatch();}
 let IT=0,IB=0;
 // match screen: on tall phones the squares, wizards and cards grow and everything spreads over the whole height
@@ -2346,7 +2349,7 @@ function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;s
 const CPU_REWARD=15;
 function goHome(skipInter){HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={insets:()=>[IT,IB],UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
