@@ -1220,8 +1220,18 @@ function drawOver(){if(!G.over)return;const win=G.over==='r',t=T-G.overT;if(t<0)
     if(adsOn()&&!G.adUsed&&G.paid>0){const k3=ease.back(Math.min(1,(t-1900)/350));if(k3>0){ctx.save();ctx.translate(ADB.x,ADB.y);ctx.scale(k3,k3);ctx.translate(-ADB.x,-ADB.y);chunky(ADB,G.paid?'WATCH: x2 PRIZE':'WATCH: +0.5 STAR',null,['#8ce05a','#3aa01e','#1c5a0a','#123a06']);adTag(ADB.x-ADB.w/2+26,ADB.y);ctx.restore();}}
     if(G.paid){const k2=ease.back(Math.min(1,(t-1700)/400));if(k2>0){ctx.save();ctx.translate(W/2,PLAYB.y-138);ctx.scale(k2,k2);ctx.font='34px "Lilita One",Arial';const tw=ctx.measureText('+'+G.paid.toLocaleString('en-US')).width;coin(-tw/2-14,-11,17);outlined('+'+G.paid.toLocaleString('en-US'),14,0,'34px "Lilita One",Arial','#ffe066','#2a1606',7);ctx.restore();}}}}
 cv.addEventListener('pointermove',ev=>{if(SCENE==='home'){const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*VW+OX,y=(ev.clientY-r.top)/r.height*H2-OY;HOME.mx=x;HOME.my=y;const h=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;const busy=HOME.wheel||HOME.mm||HOME.qopen||HOME.panel;HOME.hov=busy?null:h(HB.chest)?'chest':h(HB.gift)?'wheel':null;const ny=homeY.nav();HOME.hb=busy?null:h(HB.play)?'play':h(HB.cpu)?'cpu':y>ny-24?'nav'+Math.floor((x-OX)/(VW/NAV.length)):null;cv.style.cursor=HOME.hov||HOME.hb||HOME.anyHover||h(HB.play)||h(HB.cpu)||h(HB.left)||h(HB.right)?'pointer':'default';return;}{const r=cv.getBoundingClientRect();G.mx=(ev.clientX-r.left)/r.width*VW+OX;G.my=(ev.clientY-r.top)/r.height*H2-OY;}if(!G.phase||G.phase==='play'){G.hover=null;return;}const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*VW+OX,y=(ev.clientY-r.top)/r.height*H2-OY,p=pieceAt(Math.floor((y-BY)/CH),Math.floor((x-BX)/CELL));G.hover=p&&p.team==='r'&&p.item!=='flag'?p:(G.phase==='flag'&&p&&p.team==='r'?p:null);});
+// home page: drag the island left or right with a finger to change the arena (the arrows still work)
+const SWIPE={on:0,id:null,x:0,y:0,dx:0,
+  pt(ev){const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)/r.width*VW+OX,(ev.clientY-r.top)/r.height*H2-OY];},
+  down(ev){this.on=0;this.id=null;if(SCENE!=='home'||curTab()!==TAB_BATTLE||tabMoving()||HOME.mm||HOME.wheel||HOME.qopen||HOME.panel||HOME.ad||!LOAD.started)return;const[x,y]=this.pt(ev);if(y<120||y>HB.play.y-HB.play.h/2-14)return;this.id=ev.pointerId;this.x=x;this.y=y;this.dx=0;},
+  move(ev){if(this.id!==ev.pointerId)return;const[x,y]=this.pt(ev),d=x-this.x;if(!this.on){if(Math.abs(y-this.y)>26&&Math.abs(y-this.y)>Math.abs(d)){this.id=null;return;}if(Math.abs(d)<16)return;this.on=1;try{cv.setPointerCapture(ev.pointerId);}catch(e){}}
+    const edge=d>0?SAVE.arena===0:SAVE.arena===ARENAS.length-1;this.dx=Math.max(-150,Math.min(150,edge?d*.25:d));},
+  up(ev){if(this.id!==ev.pointerId)return false;const was=this.on,d=this.pt(ev)[0]-this.x;this.id=null;this.on=0;if(!was)return false;HOME.slide=this.dx;
+    if(d<-55&&SAVE.arena<ARENAS.length-1){SAVE.arena++;HOME.slide=140;sfx('swoosh');save();}else if(d>55&&SAVE.arena>0){SAVE.arena--;HOME.slide=-140;sfx('swoosh');save();}return true;},
+  stop(){this.id=null;if(this.on){this.on=0;HOME.slide=this.dx;}}};
+cv.addEventListener('pointerdown',ev=>SWIPE.down(ev));cv.addEventListener('pointermove',ev=>SWIPE.move(ev));cv.addEventListener('pointercancel',()=>SWIPE.stop());
 cv.addEventListener('pointerleave',()=>{G.hover=null;G.mx=null;});
-cv.addEventListener('pointerdown',ev=>{if(SCENE==='home'){const r=cv.getBoundingClientRect(),y=(ev.clientY-r.top)/r.height*H2-OY;if(y>homeY.nav()-24&&!HOME.panel&&!HOME.mm&&!HOME.wheel&&!HOME.ad&&!HOME.qopen)return;}if(SCENE==='home'||G.phase==='ready'||G.over)sfx('tap');});cv.addEventListener('pointerup',ev=>{const r=cv.getBoundingClientRect();tap((ev.clientX-r.left)/r.width*VW+OX,(ev.clientY-r.top)/r.height*H2-OY);});
+cv.addEventListener('pointerdown',ev=>{if(SCENE==='home'){const r=cv.getBoundingClientRect(),y=(ev.clientY-r.top)/r.height*H2-OY;if(y>homeY.nav()-24&&!HOME.panel&&!HOME.mm&&!HOME.wheel&&!HOME.ad&&!HOME.qopen)return;}if(SCENE==='home'||G.phase==='ready'||G.over)sfx('tap');});cv.addEventListener('pointerup',ev=>{if(SWIPE.up(ev))return;const r=cv.getBoundingClientRect();tap((ev.clientX-r.left)/r.width*VW+OX,(ev.clientY-r.top)/r.height*H2-OY);});
 window.__dbg={G,go:t=>gameOver(t),get pieces(){return pieces},get battle(){return battle},tap:(x,y)=>tap(x,y)};
 // ================= HOME / LOBBY (sunset theme) =================
 let SCENE='home';
@@ -2135,7 +2145,7 @@ function drawBattlePage(lv,ty,ny,A){
   // --- logo
   {const y=128+sp0()*.1,bob=Math.sin(T/800)*4;sprite('u_logo',W/2,y+bob,460);}
   // --- arena island with our three mages
-  {const b=HB.isl,sl=HOME.slide;HOME.slide*=.82;const fl=Math.sin(T/900)*7;ctx.save();ctx.globalAlpha=1-Math.min(.8,Math.abs(sl)/160);
+  {const b=HB.isl,sl=SWIPE.on?SWIPE.dx:HOME.slide;HOME.slide*=.82;const fl=Math.sin(T/900)*7;ctx.save();ctx.globalAlpha=1-Math.min(.8,Math.abs(sl)/160);
    const gl=ctx.createRadialGradient(W/2+sl,b.y+40,20,W/2+sl,b.y+40,280);gl.addColorStop(0,'rgba(255,220,180,.35)');gl.addColorStop(1,'rgba(255,200,160,0)');ctx.fillStyle=gl;ctx.fillRect(W/2-300+sl,b.y-260,600,560);
    const locked=lvlOf(SAVE.xp).l<A.lvl;if(locked){ctx.filter='brightness(72%)';}sprite(A.isl,W/2+sl,b.y+fl+(A.iy||0),A.iw||b.w);ctx.filter='none';
    if(locked){ctx.save();ctx.globalAlpha=1;const ly=b.y-10+fl;ctx.fillStyle='rgba(30,10,60,.65)';ctx.beginPath();ctx.arc(W/2+sl,ly,52,0,7);ctx.fill();ctx.strokeStyle='#ffd23a';ctx.lineWidth=3;ctx.stroke();padlock(W/2+sl,ly-4,1.25);ctx.restore();}
