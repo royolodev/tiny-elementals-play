@@ -1101,8 +1101,8 @@ function clash(att,def){
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
   battle={t:700};W_.id='hero';L_.id='enemy';}
 G.pickNow=()=>{if(G.picked)return;if(ONL.on){if(!G.pickR)G.pickR=['fire','water','earth'][Math.floor(Math.random()*3)];ONL.sentPick=true;ONL.pick(G.pickR);return;}G.picked=true;G.waitT=T;const els=['fire','water','earth'];if(!G.pickR)G.pickR=els[Math.floor(Math.random()*3)];G.pickB=TUT.on?BEATS[G.pickR]:cpuTiePick();};
-// the computer's new weapon after a tie: seldom the one it already held (1 in 5, so twice in a row can happen but is rare)
-function cpuTiePick(){const p=G.W&&G.W.team==='b'?G.W:G.L,old=p&&BEATS[p.item]?p.item:null,oth=Object.keys(BEATS).filter(k=>k!==old);if(old&&Math.random()<.2)return old;return oth[Math.floor(Math.random()*oth.length)];}
+// the computer's new weapon after a tie: each one exactly 1 in 3, whatever it held
+function cpuTiePick(){const k=Object.keys(BEATS);return k[Math.floor(Math.random()*k.length)];}
 const CHOOSE_MS=6000;
 G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new elements
   const red=G.W.team==='r'?G.W:G.L,blue=red===G.W?G.L:G.W;red.item=G.pickR;blue.item=G.pickB;{const tp=SAVE.tp=SAVE.tp||{},k=G.pickR,o=tp[k]||[0,0];o[0]++;if(BEATS[k]===G.pickB)o[1]++;tp[k]=o;}
