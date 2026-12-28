@@ -1101,8 +1101,8 @@ function clash(att,def){
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
   battle={t:700};W_.id='hero';L_.id='enemy';}
 G.pickNow=()=>{if(G.picked)return;if(ONL.on){if(!G.pickR)G.pickR=['fire','water','earth'][Math.floor(Math.random()*3)];ONL.sentPick=true;ONL.pick(G.pickR);return;}G.picked=true;G.waitT=T;const els=['fire','water','earth'];if(!G.pickR)G.pickR=els[Math.floor(Math.random()*3)];G.pickB=TUT.on?BEATS[G.pickR]:cpuTiePick();};
-// the computer's new weapon after a tie: seldom the one it already held (1 in 5), and never that twice in a row, so it can't be read
-function cpuTiePick(){const p=G.W&&G.W.team==='b'?G.W:G.L,old=p&&BEATS[p.item]?p.item:null,oth=Object.keys(BEATS).filter(k=>k!==old);if(old&&!G.cpuKept&&Math.random()<.2){G.cpuKept=1;return old;}G.cpuKept=0;return oth[Math.floor(Math.random()*oth.length)];}
+// the computer's new weapon after a tie: seldom the one it already held (1 in 5, so twice in a row can happen but is rare)
+function cpuTiePick(){const p=G.W&&G.W.team==='b'?G.W:G.L,old=p&&BEATS[p.item]?p.item:null,oth=Object.keys(BEATS).filter(k=>k!==old);if(old&&Math.random()<.2)return old;return oth[Math.floor(Math.random()*oth.length)];}
 const CHOOSE_MS=6000;
 G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new elements
   const red=G.W.team==='r'?G.W:G.L,blue=red===G.W?G.L:G.W;red.item=G.pickR;blue.item=G.pickB;{const tp=SAVE.tp=SAVE.tp||{},k=G.pickR,o=tp[k]||[0,0];o[0]++;if(BEATS[k]===G.pickB)o[1]++;tp[k]=o;}
@@ -1513,9 +1513,9 @@ const ACH=[
  {id:'play250',t:'Play 250 games',st:'games',n:250,emo:42},
  {id:'win100',t:'Win 100 games',st:'wins',n:100,emo:13},
  {id:'streak5',t:'Win 5 games in a row',st:'bstk',n:5,emo:29},
- {id:'earth50',t:'Win 50 battles with Earth',ev:'b_earth',n:50,emo:38},
- {id:'water50',t:'Win 50 battles with Water',ev:'b_water',n:50,emo:36},
- {id:'fire50',t:'Win 50 battles with Fire',ev:'b_fire',n:50,emo:32},
+ {id:'earth50',t:'Win 250 battles with Earth',ev:'b_earth',n:250,emo:38},
+ {id:'water50',t:'Win 250 battles with Water',ev:'b_water',n:250,emo:36},
+ {id:'fire50',t:'Win 250 battles with Fire',ev:'b_fire',n:250,emo:32},
  {id:'trap50',t:'Catch 50 enemies in your trap',ev:'trap',n:50,emo:28},
  {id:'sky25',t:'Win 25 games in Sky Kingdom',ev:'ar_air',n:25,emo:39},
  {id:'online25',t:'Win 25 online games',st:'onw',n:25,c:3000,ic:'u_trophy'},
@@ -2361,7 +2361,7 @@ function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;s
 const CPU_REWARD=15;
 function goHome(skipInter){HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={cpuTiePick:(it,k)=>{G.W={team:'b',item:it};G.L={team:'r',item:it};if(k!=null)G.cpuKept=k;return cpuTiePick();},insets:()=>[IT,IB],UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
