@@ -1069,7 +1069,8 @@ function tap(x,y){if(RPL.on)return;if(SCENE==='home'){homeTap(x,y);return;}if(G.
   if(PLAT!=='poki'&&!G.over&&(battle.idle||!battle.r)&&y>M.cb&&y<M.cb+60*M.k&&Math.abs(x-W/2)<250*M.k){oppDlg();return;}
   // SKIP button during a battle plays the rest of it fast; ties and the coin toss are never skipped
   if(canSkip()&&Math.abs(x-SKB.x)<SKB.w/2+8&&Math.abs(y-SKB.y)<SKB.h/2+8){battle.fast=1;sfx('click');return;}
-  if(G.over){if(adsOn()&&T>G.overT+1500&&!G.adUsed&&G.paid>0&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(V4&&T>G.overT+1700&&RM.hit(x,y))return;if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
+  if(G.over&&V4){if(T>G.overT+1500)RM.hit(x,y);return;}
+  if(G.over){if(adsOn()&&T>G.overT+1500&&!G.adUsed&&G.paid>0&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
   if((G.phase==='play')&&!G.over&&battle.idle&&Math.abs(x-NEWB2.x)<NEWB2.w/2&&Math.abs(y-NEWB2.y)<NEWB2.h/2){goHome();return;}
   if(G.phase&&G.phase!=='play'){
     const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;if(hit(NEWB)){if(STAKE&&STAKE.online&&!ONL.on){SAVE.coins+=STAKE.entry;save();}walFinish('x');goHome();return;}if(ONL.waitArmy)return; // army already sent: only Leave works until the opponent is ready
@@ -1154,7 +1155,7 @@ function aiMove(){if(G.over)return;if(TUT.on){TUT.ai();return;}let best=null,bs=
     if(L>=1)for(const [dr,dc] of[[1,0],[-1,0],[0,1],[0,-1]]){const n=pieceAt(p.r+dr,p.c+dc);if(n&&n.team==='r'&&n.rev&&BEATS[n.item]===p.item&&n!==t)s+=4;}
     if(s>bs){bs=s;best={p,m};}}}
   if(!best){gameOver('r');return;}G.turn='b';doMove(best.p,best.m.r,best.m.c);}
-function gameOver(team){if(TUT.on){TUT.on=0;SAVE.tut=1;}REC.end(team);if(team==='d'){gameDraw();return;}pokiEv('gameplayStop');sfx(team==='r'?'victory':'defeat');if(Math.random()<.6)setTimeout(()=>{const sc=G.oppSkin==='sorc'?16:0;sendEmote('b',team==='r'?(Math.random()<.5?'Well played!':sc+1):(Math.random()<.5?'Good game!':sc));},500);settleMatch(team==='r');G.paid=team==='r'?(STAKE&&STAKE.online?STAKE.prize:CPU_REWARD):0;G.over=team;G.overT=T+900;G.conf=[];G.landed=0;G.busy=true;banner={t:team==='r'?'You win!':'You lose',t0:T};
+function gameOver(team){G.first=TUT.on;if(TUT.on){TUT.on=0;SAVE.tut=1;}REC.end(team);if(team==='d'){gameDraw();return;}pokiEv('gameplayStop');sfx(team==='r'?'victory':'defeat');if(Math.random()<.6)setTimeout(()=>{const sc=G.oppSkin==='sorc'?16:0;sendEmote('b',team==='r'?(Math.random()<.5?'Well played!':sc+1):(Math.random()<.5?'Good game!':sc));},500);settleMatch(team==='r');G.paid=team==='r'?(STAKE&&STAKE.online?STAKE.prize:CPU_REWARD):0;G.over=team;G.overT=T+900;G.conf=[];G.landed=0;G.busy=true;banner={t:team==='r'?'You win!':'You lose',t0:T};
   pieces.forEach(p=>{p.react={t0:T+Math.random()*400,k:p.team===team?'cheer':'flinch'};p.rev=true;});}
 function gameDraw(){walFinish('d');/*chest*/pokiEv('gameplayStop');sfx('tie');quest('play');SAVE.games++;SAVE.since=SAVE.since||Date.now();const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:0,dr:1,o:G.oppName||'Computer',ar:THEME,d,xp:10,on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);SAVE.xp+=10;SAVE.cw=Math.min(6,(SAVE.cw||0)+2);
   if(on){SAVE.onl++;SAVE.coins+=STAKE.entry||0;}save();G.paid=on?(STAKE.entry||0):0;G.over='d';G.overT=T+900;G.conf=[];G.landed=0;G.busy=true;banner={t:'Draw!',t0:T};pieces.forEach(p=>{p.rev=true;});}
@@ -1217,9 +1218,8 @@ function drawOver(){if(!G.over)return;const win=G.over==='r',t=T-G.overT;if(t<0)
       ctx.restore();}x+=ws[i];});
   if(t>900){ctx.globalAlpha=Math.min(1,(t-900)/300);ctx.textAlign='center';ctx.font='600 22px Fredoka,Arial';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,.6)';const sub=G.over==='d'?'No battle for 40 moves':win?'You captured the enemy flag!':'The enemy captured your flag';ctx.strokeText(sub,W/2,wy+144);ctx.fillStyle='#fff3d6';ctx.fillText(sub,W/2,wy+144);}
   ctx.restore();
-  if(V4)RM.draw(t);
-  // play again button pops in
-  if(t>1500){const k=ease.back(Math.min(1,(t-1500)/350)),b=PLAYB,p=1+.04*Math.sin(t/220);ctx.save();ctx.translate(b.x,b.y);ctx.scale(k*p,k*p);const bg=ctx.createLinearGradient(0,-b.h/2,0,b.h/2);bg.addColorStop(0,'#ffe48a');bg.addColorStop(1,'#e0a52a');ctx.fillStyle=bg;ctx.strokeStyle='#2a1a08';ctx.lineWidth=4;rrect(-b.w/2,-b.h/2,b.w,b.h,18);ctx.fill();ctx.stroke();
+  // the buttons pop in
+  if(V4)RM.draw(t);else if(t>1500){const k=ease.back(Math.min(1,(t-1500)/350)),b=PLAYB,p=1+.04*Math.sin(t/220);ctx.save();ctx.translate(b.x,b.y);ctx.scale(k*p,k*p);const bg=ctx.createLinearGradient(0,-b.h/2,0,b.h/2);bg.addColorStop(0,'#ffe48a');bg.addColorStop(1,'#e0a52a');ctx.fillStyle=bg;ctx.strokeStyle='#2a1a08';ctx.lineWidth=4;rrect(-b.w/2,-b.h/2,b.w,b.h,18);ctx.fill();ctx.stroke();
     ctx.fillStyle='#3a1e00';ctx.font='30px "Lilita One",Arial';ctx.textAlign='center';ctx.fillText('Continue',0,10);ctx.restore();
     if(adsOn()&&!G.adUsed&&G.paid>0){const k3=ease.back(Math.min(1,(t-1900)/350));if(k3>0){ctx.save();ctx.translate(ADB.x,ADB.y);ctx.scale(k3,k3);ctx.translate(-ADB.x,-ADB.y);chunky(ADB,G.paid?'WATCH: x2 PRIZE':'WATCH: +0.5 STAR',null,['#8ce05a','#3aa01e','#1c5a0a','#123a06']);adTag(ADB.x-ADB.w/2+26,ADB.y);ctx.restore();}}
     if(G.paid){const k2=ease.back(Math.min(1,(t-1700)/400));if(k2>0){ctx.save();ctx.translate(W/2,PLAYB.y-138);ctx.scale(k2,k2);ctx.font='34px "Lilita One",Arial';const tw=ctx.measureText('+'+G.paid.toLocaleString('en-US')).width;coin(-tw/2-14,-11,17);outlined('+'+G.paid.toLocaleString('en-US'),14,0,'34px "Lilita One",Arial','#ffe066','#2a1606',7);ctx.restore();}}}}
@@ -1694,7 +1694,11 @@ const V4=PLAT!=='poki'&&!!TE.v4,plug=n=>PLAT==='android'&&window.Capacitor&&Capa
 const RM={s:null,opp:0,t0:0,n:0,
   reset(){this.s=null;this.opp=0;this.n++;},
   kind(){return !STAKE?'cpu':STAKE.real?'real':STAKE.online?'bot':'cpu';},
-  boxes(){const win=G.over==='r';return{again:{x:win?W/2-108:W/2,y:854,w:win?200:240,h:52},share:win?{x:W/2+108,y:854,w:200,h:52}:null};},
+  // one big button in the middle, small round ones beside it, and the prize in one pill
+  boxes(){const y=806,win=G.over==='r'&&!G.first,b={main:{x:W/2,y,w:G.first?250:256,h:72}};if(G.first)return b;
+    if(win){b.home={x:W/2-186,y,w:80,h:84};b.share={x:W/2+186,y,w:80,h:84};}else{b.home={x:W/2-150,y,w:80,h:84};b.main.x=W/2+38;}
+    if(G.paid>0)b.pay={x:W/2,y:732,w:adsOn()&&!G.adUsed?270:150,h:50};return b;},
+  end(){return !!G.first||this.s==='left'||this.s==='none';}, // nobody to play with: the big button only continues
   send(p){try{return Promise.resolve(ONL.ch&&ONL.ch.send({type:'broadcast',event:'again',payload:p})).catch(()=>{});}catch(e){return Promise.resolve();}},
   local(){const A=ARENAS.find(a=>a.theme===THEME)||ARENAS[0],n=G.oppName,sk=G.oppSkin,tr=G.oppTr;SAVE.gsa=(SAVE.gsa||0)+1;goHome(true);HOME.coinFx=[];HOME.shown=SAVE.coins;startMatch(n,A,false);G.oppSkin=sk;G.oppTr=tr;},
   tap(){if(this.s)return;sfx('tap');if(NET.bad){NET.show();return;}const k=this.kind(),n=++this.n;if(k==='cpu'){this.local();return;}this.s='wait';this.t0=T;
@@ -1708,12 +1712,23 @@ const RM={s:null,opp:0,t0:0,n:0,
     try{const A=friendArena(ONL.arena||ARENAS[0]),r=await ONL.rpc('create_room',{arena_name:A.theme});if(this.n!==n||!G.over)return;await this.send({code:r.code});await new Promise(q=>setTimeout(q,700));if(!G.over)return;
       goHome(true);ONL.reset();ONL.arena=A;ONL.m=r.id;ONL.listen();HOME.mm={t0:T,real:true,friend:true,botAt:Infinity,arena:A,name:'',code:r.code,joining:true};}catch(e){this.s='none';}},
   bye(){if(V4&&ONL.on&&G.over&&this.s!=='go')this.send({bye:1});},
-  hit(x,y){const b=this.boxes(),on=q=>q&&Math.abs(x-q.x)<q.w/2+4&&Math.abs(y-q.y)<q.h/2+4;if(on(b.again)){this.tap();return true;}if(on(b.share)){sfx('tap');SHW.share();return true;}return false;},
-  draw(t){if(t<1700)return;const b=this.boxes(),k=ease.back(Math.min(1,(t-1700)/350)),q=b.again,GR=['#8ce05a','#3aa01e','#1c5a0a','#123a06'],BL=['#6ac0ff','#2a7ae8','#12408a','#0a2050'],GY=['#8d86a8','#5d5678','#3a3450','#241f38'],ask=this.opp&&!this.s;
-    const lab=this.s==='wait'?'WAITING'+'.'.repeat(1+Math.floor(T/400)%3):this.s==='go'?'STARTING':this.s==='left'?'PLAYER LEFT':this.s==='none'?'NO ANSWER':'REMATCH';
-    const one=(b,l,c,z)=>{ctx.save();ctx.translate(b.x,b.y);ctx.scale(z,z);ctx.translate(-b.x,-b.y);chunky(b,l,null,c);ctx.restore();};
-    one(q,lab,this.s?GY:GR,k*(ask?1+.05*Math.sin(T/130):1));if(b.share)one(b.share,SHW.busy?'...':'SHARE',BL,k);
-    if(ask)outlined(`${G.oppName} wants a rematch!`,W/2,84,'26px "Lilita One",Arial','#ffe066','#1a0640',7);},
+  hit(x,y){const b=this.boxes(),on=q=>q&&Math.abs(x-q.x)<q.w/2+4&&Math.abs(y-q.y)<q.h/2+4;
+    if(on(b.pay)&&adsOn()&&!G.adUsed){G.adUsed=true;const v=G.paid;goHome(true);playAd('double',v);return true;}
+    if(on(b.main)){if(this.end()){sfx('tap');goHome();}else this.tap();return true;}if(on(b.home)){sfx('tap');goHome();return true;}if(on(b.share)){sfx('tap');SHW.share();return true;}return false;},
+  draw(t){if(t<1500)return;const b=this.boxes(),pop=d=>ease.back(Math.max(0,Math.min(1,(t-d)/350))),LF1=n=>n+'px "Lilita One",Arial',INK='#1a0c40',ask=this.opp&&!this.s,at=(q,k,f)=>{if(k<=0)return;ctx.save();ctx.translate(q.x,q.y);ctx.scale(k,k);f();ctx.restore();},
+      lg=(h,...c)=>{const g=ctx.createLinearGradient(0,-h,0,h);c.forEach((x,i)=>g.addColorStop(i/(c.length-1),x));return g;};
+    const w=this.s==='wait'||this.s==='go',lab=this.end()?'CONTINUE':this.s==='wait'?'WAITING'+'.'.repeat(1+Math.floor(T/400)%3):this.s==='go'?'STARTING':'REMATCH',m=b.main;
+    at(m,pop(1500)*(w?1:1+(ask?.05:.02)*Math.sin(T/(ask?130:260))),()=>{const x=-m.w/2,y=-m.h/2,R=m.h/2;ctx.save();ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=16;ctx.shadowOffsetY=6;ctx.fillStyle=lg(R,'#fff0b0','#e0ad3a','#8a5a0c');rrect(x,y,m.w,m.h,R);ctx.fill();ctx.restore();
+      ctx.fillStyle=w?lg(R,'#8d86a8','#4a4460'):lg(R,'#9be85e','#3f9c1e','#256d10');rrect(x+6,y+6,m.w-12,m.h-12,R-6);ctx.fill();ctx.fillStyle='rgba(255,255,255,.28)';rrect(x+22,y+10,m.w-44,m.h*.28,m.h*.14);ctx.fill();outlined(lab,0,11,LF1(32),'#fffdf0',w?'#241f38':'#123a06',7);});
+    // small round gold medallions, like the player's portrait and the replay bar
+    const med=(q,d,c0,c2,txt,icon)=>q&&at(q,pop(d),()=>{const R=32;ctx.save();ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;ctx.fillStyle=lg(R,'#fff0b0','#e0ad3a','#8a5a0c');ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();ctx.restore();const i=R*.84,g=ctx.createRadialGradient(0,-i*.3,i*.15,0,0,i);g.addColorStop(0,c0);g.addColorStop(1,c2);ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,i,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.2)';ctx.beginPath();ctx.ellipse(0,-i*.5,i*.62,i*.32,0,0,7);ctx.fill();
+      ctx.lineJoin=ctx.lineCap='round';for(const[c,lw]of[[INK,9],['#fff6d0',3.6]]){ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=lw;icon();}outlined(txt,0,R+19,LF1(16),'#fff6d0',INK,5);});
+    med(b.home,1650,'#a884ff','#3a1a86','HOME',()=>{ctx.beginPath();ctx.moveTo(-13,-1);ctx.lineTo(0,-13);ctx.lineTo(13,-1);ctx.moveTo(-9,-2);ctx.lineTo(-9,11);ctx.lineTo(9,11);ctx.lineTo(9,-2);ctx.stroke();});
+    med(b.share,1750,'#5c9bff','#0f2f6e','SHARE',()=>{ctx.beginPath();ctx.moveTo(7,-9);ctx.lineTo(-8,0);ctx.lineTo(7,9);ctx.stroke();for(const[x,y]of[[8,-10],[-9,0],[8,10]]){ctx.beginPath();ctx.arc(x,y,3.2,0,7);ctx.fill();ctx.stroke();}});
+    if(b.pay){const q=b.pay,two=q.w>200;at(q,pop(1600),()=>{ctx.fillStyle=lg(25,'#ffe9a8','#c08a2a');rrect(-q.w/2-3,-28,q.w+6,56,28);ctx.fill();ctx.fillStyle=lg(25,'rgb(92,62,160)','rgb(38,22,84)');rrect(-q.w/2,-25,q.w,50,25);ctx.fill();
+      const v='+'+G.paid.toLocaleString('en-US'),cx=two?-q.w/2+(q.w-112)/2:0;ctx.font=LF1(28);const tw=ctx.measureText(v).width;coin(cx-tw/2-8,0,14);outlined(v,cx+14,10,LF1(28),'#ffe066',INK,6);
+      if(two){ctx.fillStyle=lg(21,'#9be85e','#2f8a16');rrect(q.w/2-108,-21,104,42,21);ctx.fill();adTag(q.w/2-80,0);outlined('x2',q.w/2-36,10,LF1(28),'#fffdf0','#123a06',6);}});}
+    const msg=ask?`${G.oppName} wants a rematch!`:this.s==='left'?`${G.oppName} left`:this.s==='none'?'No answer':'';if(msg)outlined(msg,W/2,84,LF1(26),'#ffe066','#1a0640',7);},
 };
 // SHW = the picture of a win. The board is copied just before the victory window covers it
 const SHW={busy:0,
