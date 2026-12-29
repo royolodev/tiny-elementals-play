@@ -25,7 +25,7 @@ p{font-size:14px;opacity:.85;text-align:center;margin:10px 0 0;line-height:1.5}
 <canvas id="c"></canvas><canvas id="intro"></canvas>
 <div id="load"></div><div id="safe"></div>
 </div>
-<script>window.TE={"friends":1,"replay":1,"plat": "web", "supabaseUrl": "https://eyrjlmtywdbfqddvhgyi.supabase.co", "supabaseKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5cmpsbXR5d2RiZnFkZHZoZ3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjc1NTgsImV4cCI6MjExMzYwMzU1OH0.7rRqboze6lN47PySEuS-5I2fUsGiQRYVrCYAmPlujtU", "appScheme": "com.royolodev.tinyelementals"};</script>
+<script>window.TE={"plat": "web", "friends": 1, "replay": 1, "supabaseUrl": "https://eyrjlmtywdbfqddvhgyi.supabase.co", "supabaseKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5cmpsbXR5d2RiZnFkZHZoZ3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjc1NTgsImV4cCI6MjExMzYwMzU1OH0.7rRqboze6lN47PySEuS-5I2fUsGiQRYVrCYAmPlujtU", "appScheme": "com.royolodev.tinyelementals"};</script>
 <script>
 // test hook: ?wtick=1 drives the game loop from a worker so it keeps running in a hidden tab (two-player tests)
 if(/[?&]wtick=1/.test(location.search)){const q=[];let ft=performance.now();window.requestAnimationFrame=cb=>{q.push(cb);return 1;};const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),33)'],{type:'text/javascript'})));wk.onmessage=()=>{ft+=33;q.splice(0).forEach(f=>f(ft));};}

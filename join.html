@@ -1,20 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Join a Tiny Elementals room</title>
-<meta property="og:title" content="Play Tiny Elementals with me!"><meta property="og:description" content="Tap to join my room.">
+<title>Tiny Elementals</title>
+<meta property="og:title" content="Play Tiny Elementals with me!"><meta property="og:description" content="Tap to play with me.">
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#6a32c8,#1c0a44);font-family:system-ui,Arial,sans-serif;color:#fff;text-align:center}
 .c{padding:28px 24px;max-width:340px}h1{font-size:26px;margin:0 0 6px;color:#ffe066}.code{font-size:44px;letter-spacing:8px;font-weight:800;margin:14px 0 22px}
 a.b{display:block;margin:10px 0;padding:14px;border-radius:14px;font-weight:800;font-size:18px;text-decoration:none}.app{background:linear-gradient(#ffd84a,#ff9a1a);color:#3a1400}.store{background:linear-gradient(#8ce05a,#3aa01e);color:#fff}small{opacity:.75;display:block;margin-top:8px}</style></head>
-<body><div class="c"><h1>Tiny Elementals</h1><div>Your friend invited you to a room</div><div class="code" id="code">-----</div>
+<body><div class="c"><h1>Tiny Elementals</h1><div><span id="what">Your friend invited you to a room</span></div><div class="code" id="code">-----</div>
 <a class="b app" id="app" href="#">OPEN THE GAME</a><a class="b store" id="store" href="#">GET IT ON GOOGLE PLAY</a>
 <small id="note">Install the game, then open this link again or enter the code in the game: FRIEND → JOIN.</small></div>
 <script>
-const code=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
-const store='https://play.google.com/store/apps/details?id=com.royolodev.tinyelementals';
-document.getElementById('code').textContent=code||'-----';document.getElementById('store').href=store;
-const android=/Android/i.test(navigator.userAgent),ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
-const intent='intent://room/'+code+'#Intent;scheme=com.royolodev.tinyelementals;package=com.royolodev.tinyelementals;S.browser_fallback_url='+encodeURIComponent(store)+';end';
-const app=document.getElementById('app');
-if(android){app.href=intent;if(code.length===5)location.href=intent;}
-else{app.style.display='none';if(ios)document.getElementById('note').textContent='Tiny Elementals is coming to iPhone soon.';}
+const Q=new URLSearchParams(location.search),fr=(Q.get('friend')||'').replace(/\D/g,'').slice(0,8),room=(Q.get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
+const isF=fr.length===8,code=isF?fr:room,ok=isF||room.length===5,$=i=>document.getElementById(i);
+const store='https://play.google.com/store/apps/details?id=com.royolodev.tinyelementals';$('store').href=store;
+$('code').textContent=isF?fr.slice(0,4)+' '+fr.slice(4):code||'-----';if(isF){$('code').style.letterSpacing='2px';$('what').textContent='Add me as a friend! My number:';$('note').textContent='In the game: FRIENDS → ADD FRIEND → TYPE A NUMBER.';}
+const android=/Android/i.test(navigator.userAgent);
+if(android){$('app').href='intent://'+(isF?'friend':'room')+'/'+code+'#Intent;scheme=com.royolodev.tinyelementals;package=com.royolodev.tinyelementals;S.browser_fallback_url='+encodeURIComponent(store)+';end';if(ok)location.href=$('app').href;}
+else{$('app').style.display='none';if(/iPhone|iPad|iPod/i.test(navigator.userAgent))$('note').textContent='Tiny Elementals is coming to iPhone soon.';}
 </script></body></html>
