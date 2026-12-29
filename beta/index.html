@@ -1641,26 +1641,26 @@ const RPL={on:0,rec:null,n:0,play:1,sp:1,wait:0,cur:null,ti:0,after:null,done:0,
   // ---- the player bar: thin line, plain icons, dark glass
   box(){const bot=H2-OY-IB-12,own=M.cr+70*M.k,top=bot-own>=128?own:BY+ROWS*CH+10,h=Math.min(128,bot-top);return{x:Math.max(OX+16,W/2-310),w:Math.min(620,VW-32),y:bot-h-Math.max(0,(bot-top-h)*.45),h,own:bot-own>=128};},
   B(){const b=this.box(),y=b.y+b.h*.65,X=f=>b.x+b.w*f;return{bar:{x:b.x+36,w:b.w-72,y:b.y+b.h*.19},exit:{x:b.x+56,y,w:76,h:70},back:{x:X(.5)-104,y,w:80,h:70},play:{x:X(.5),y,w:84,h:78},fwd:{x:X(.5)+104,y,w:80,h:70},sp:{x:b.x+b.w-56,y,w:92,h:70}};},
-  pos:0,sk:2,
-  draw(){if(!this.on)return;const b=this.box(),q=this.B(),N=this.rec.e.length,B=q.bar,sk=this.sk,LF1=n=>n+'px "Lilita One",Arial',to=N?Math.min(1,(this.n+(this.cur&&!this.done?.5:0))/N):0;this.pos+=(to-this.pos)*(this.drag?1:.14);if(Math.abs(to-this.pos)<.001)this.pos=to;const px=B.x+B.w*this.pos;ctx.save();
+  pos:0,
+  draw(){if(!this.on)return;const b=this.box(),q=this.B(),N=this.rec.e.length,B=q.bar,LF1=n=>n+'px "Lilita One",Arial',to=N?Math.min(1,(this.n+(this.cur&&!this.done?.5:0))/N):0;this.pos+=(to-this.pos)*(this.drag?1:.14);if(Math.abs(to-this.pos)<.001)this.pos=to;const px=B.x+B.w*this.pos;ctx.save();
     const lg=(y1,y2,...c)=>{const g=ctx.createLinearGradient(0,y1,0,y2);c.forEach((k,i)=>g.addColorStop(i/(c.length-1),k));return g;},INK='#1a0c40';
     // the same gold frame and purple glass as the player cards
-    if(sk!==3){const x=b.x,y=b.y,w=b.w,h=b.h,r=34;ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14;ctx.shadowOffsetY=6;ctx.fillStyle=lg(y,y+h,'#ffe9a8','#c08a2a');rrect(x-3,y-3,w+6,h+6,r+3);ctx.fill();ctx.restore();
+    {const x=b.x,y=b.y,w=b.w,h=b.h,r=34;ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14;ctx.shadowOffsetY=6;ctx.fillStyle=lg(y,y+h,'#ffe9a8','#c08a2a');rrect(x-3,y-3,w+6,h+6,r+3);ctx.fill();ctx.restore();
       ctx.fillStyle=lg(y,y+h,'rgb(92,62,160)','rgb(38,22,84)');rrect(x,y,w,h,r);ctx.fill();ctx.fillStyle=lg(y,y+h*.4,'rgba(255,255,255,.24)','rgba(255,255,255,0)');rrect(x+12,y+4,w-24,h*.32,h*.16);ctx.fill();}
     // the line: dark groove, gold fill
-    const th=12;ctx.fillStyle=sk===3?'#ffe9a8':'rgba(255,233,168,.5)';rrect(B.x-3,B.y-th/2-3,B.w+6,th+6,th/2+3);ctx.fill();ctx.fillStyle='#1c0f42';rrect(B.x,B.y-th/2,B.w,th,th/2);ctx.fill();if(px-B.x>th){ctx.fillStyle=lg(B.y-6,B.y+6,'#fff0a0','#ffc93a','#e08a10');rrect(B.x,B.y-th/2,px-B.x,th,th/2);ctx.fill();}
+    const th=12;ctx.fillStyle='rgba(255,233,168,.5)';rrect(B.x-3,B.y-th/2-3,B.w+6,th+6,th/2+3);ctx.fill();ctx.fillStyle='#1c0f42';rrect(B.x,B.y-th/2,B.w,th,th/2);ctx.fill();if(px-B.x>th){ctx.fillStyle=lg(B.y-6,B.y+6,'#fff0a0','#ffc93a','#e08a10');rrect(B.x,B.y-th/2,px-B.x,th,th/2);ctx.fill();}
     // round gold medallions, like the portrait frames
     const med=(e,R,c0,c2,on)=>{ctx.save();ctx.translate(e.x,e.y);if(!on)ctx.globalAlpha=.45;ctx.save();ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;ctx.fillStyle=lg(-R,R,'#fff0b0','#e0ad3a','#8a5a0c');ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();ctx.restore();const i=R*.84,g=ctx.createRadialGradient(0,-i*.3,i*.15,0,0,i);g.addColorStop(0,c0);g.addColorStop(1,c2);ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,i,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.2)';ctx.beginPath();ctx.ellipse(0,-i*.5,i*.62,i*.32,0,0,7);ctx.fill();return()=>ctx.restore();};
     const ink=(path)=>{ctx.lineJoin=ctx.lineCap='round';ctx.beginPath();path();ctx.strokeStyle=INK;ctx.lineWidth=9;ctx.stroke();ctx.beginPath();path();ctx.fillStyle='#fff6d0';ctx.strokeStyle='#fff6d0';ctx.lineWidth=2;ctx.fill();ctx.stroke();};
     const tri=(x,d,s,y=0)=>{ctx.moveTo(x-d*s*.55,y-s*.8);ctx.lineTo(x+d*s*.75,y);ctx.lineTo(x-d*s*.55,y+s*.8);ctx.closePath();},rc=(x,w,h)=>ctx.rect(x-w/2,-h/2,w,h);
-    const V=['#a884ff','#3a1a86'],C=sk===2?{back:['#8fe0ff','#0f56b8'],play:['#ffb85a','#c02a08'],fwd:['#b6ec6a','#2f7a18']}:{back:['#5c9bff','#0f2f6e'],play:['#ff6a4a','#8a1408'],fwd:['#5c9bff','#0f2f6e']};
+    const V=['#a884ff','#3a1a86'],C={back:['#5c9bff','#0f2f6e'],play:['#ff6a4a','#8a1408'],fwd:['#5c9bff','#0f2f6e']};
     let f=med(q.back,31,...C.back,this.n||this.cur);ink(()=>{tri(3,-1,13);rc(-11,4,21);});f();
     f=med(q.fwd,31,...C.fwd,!this.done);ink(()=>{tri(-3,1,13);rc(11,4,21);});f();
     f=med(q.play,43,...C.play,1);if(this.done){ctx.lineCap='round';for(const[c,w]of[[INK,12],['#fff6d0',5.5]]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.arc(0,1,15,-.6,4.3);ctx.stroke();}ink(()=>tri(12,1,8,-11));}else if(this.play)ink(()=>{rc(-8,8,27);rc(8,8,27);});else ink(()=>tri(3,1,19));f();
     f=med(q.exit,26,...V,1);ctx.lineCap='round';for(const[c,w]of[[INK,11],['#fff6d0',5]]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(-8,-8);ctx.lineTo(8,8);ctx.moveTo(8,-8);ctx.lineTo(-8,8);ctx.stroke();}f();
     f=med(q.sp,26,...V,1);outlined('x'+this.sp,0,8,LF1(23),'#ffe066',INK,6);f();
-    // the handle: a small medallion, or a living flame
-    if(sk===2){ctx.save();ctx.translate(px,B.y+12);ctx.scale(this.drag?.13:.1,this.drag?.13:.1);itemPic('fire',T,1);ctx.restore();}else med({x:px,y:B.y},this.drag?17:13,'#ff9a6a','#a01c0c',1)();
+    // the handle: a small medallion
+    med({x:px,y:B.y},this.drag?17:13,'#ff9a6a','#a01c0c',1)();
     if(this.drag){const t=this.n+' / '+N,x=cl(px,b.x+60,b.x+b.w-60);ctx.fillStyle=lg(b.y-60,b.y-14,'#ffe9a8','#c08a2a');rrect(x-55,b.y-61,110,46,23);ctx.fill();ctx.fillStyle='#3a2080';rrect(x-52,b.y-58,104,40,20);ctx.fill();outlined(t,x,b.y-30,LF1(22),'#ffe066',INK,5);}
     ctx.restore();},
   tap(x,y){const q=this.B(),hit=b=>Math.abs(x-b.x)<b.w/2+4&&Math.abs(y-b.y)<b.h/2+4;for(const k of['exit','back','play','fwd','sp'])if(hit(q[k])){sfx('tap');this[k==='exit'?'close':'do_'+k]();return true;}return false;},
