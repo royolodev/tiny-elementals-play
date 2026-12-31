@@ -1495,7 +1495,7 @@ const HB={play:{x:W/2,y:0,w:300,h:92},cpu:{x:W/2-66,y:0,w:172,h:50},friend:{x:W/
 const BUY=false; // real-money purchases: the shop shows COMING SOON until Google Play billing is in (set true then)
 // ---------- friends (hidden until TE.friends is on: the server part is supabase/migrate_018.sql) ----------
 const FR_ON=PLAT!=='poki'&&!!TE.friends,FG={green:['#8ce05a','#3aa01e','#1c5a0a','#123a06'],blue:['#6ac0ff','#2a7ae8','#103f9a','#0a2a6a'],red:['#ff9a9a','#e04a4a','#9a1a1a','#5a0000']},LF=n=>n+'px "Lilita One",Arial';
-const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent:{},asks:0,watch:0,inv:null,want:null,lk:null,ans:null,
+const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent:{},asks:0,watch:0,cast:0,inv:null,want:null,lk:null,ans:null,
   live(){return FR_ON&&ONL.avail()&&!!AUTH.user&&!!AUTH.sb;},
   async load(){if(this.busy)return;this.busy=1;try{if(!AUTH.user)await ONL.auth();const r=await ONL.rpc('my_friends',{});this.code=r.code;this.list=r.list||[];this.on=this.list.filter(f=>f.s!=='off').length;this.err=0;}catch(e){this.err=1;}this.busy=0;this.at=Date.now();},
   codeTxt(){return this.code?this.code.slice(0,4)+' '+this.code.slice(4):'····';},
@@ -1507,10 +1507,10 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
     if(n-this.pingAt<(wait?4000:SCENE==='home'?15000:45000))return;this.pingAt=n;this.ping();},
   async ping(){let r;try{r=await ONL.rpc('friend_ping',{});}catch(e){return;}this.on=r.on|0;const m=HOME.mm;
     if(r.no&&m&&m.inv&&!m.found&&!ONL.joined){HOME.mm=null;ONL.cancel();toast(`${m.inv} can't play right now`);}
-    this.asks='ask'in r;this.watch=!!r.watch;const i=r.inv&&!this.no[r.inv.m]?r.inv:null,q=r.ask&&!this.no['a'+r.ask.u]?r.ask:null;if(i&&(!this.inv||this.inv.m!==i.m)||q&&(!this.want||this.want.u!==q.u))sfx('swoosh');this.inv=i;this.want=q;},
+    this.asks='ask'in r;this.watch=!!r.watch;this.cast=!!r.cast;const i=r.inv&&!this.no[r.inv.m]?r.inv:null,q=r.ask&&!this.no['a'+r.ask.u]?r.ask:null;if(i&&(!this.inv||this.inv.m!==i.m)||q&&(!this.want||this.want.u!==q.u))sfx('swoosh');this.inv=i;this.want=q;},
   // invites, friend requests and friend links wait in the FRIENDS tab, with a number on the tab. Nothing opens over the screen
   inbox(){const L=[];if(!FR_ON)return L;if(this.inv)L.push({k:'inv',n:this.inv.n,b:'invites you to play',skin:this.inv.skin,go:'PLAY'});if(this.want)L.push({k:'ask',n:this.want.n,b:'wants to be your friend',skin:this.want.skin,go:'ACCEPT'});
-    if(this.lk&&this.lk!==this.code)L.push({k:'lk',n:'Add a friend?',b:'Number '+this.lk.slice(0,4)+' '+this.lk.slice(4),go:'ADD'});return L;},
+    if(this.lk&&this.lk!==this.code)L.push({k:'lk',n:'Friend link',b:'From number '+this.lk.slice(0,4)+' '+this.lk.slice(4),go:'ADD'});return L;},
   yes(k){if(this.ans)return;if(NET.bad){NET.show();return;}const end=()=>{this.ans=null;};
     if(k==='inv'){const i=this.inv;if(!i||HOME.mm)return;this.ans=k;ONL.joinRoom(null,()=>ONL.rpc('answer_invite',{from_who:i.u,yes:true})).then(r=>{end();this.no[i.m]=1;this.inv=null;if(r!==true){toast('The invite is no longer open');return;}
         HOME.panel=null;HOME.menu=0;HOME.mm={t0:T,real:true,friend:true,botAt:Infinity,arena:friendArena(ONL.arena),name:i.n,code:'-',joining:true};},()=>{end();toast('Could not connect, try again');});}
@@ -1522,7 +1522,7 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
       if(r.n||r.err){this.load();toast(r.n?`${n} is now your friend!`:'You are already friends');}else toast('Friend request sent');}catch(e){delete this.sent[u];toast('Could not send, try again');}},
   is(u){return !!(this.list&&this.list.some(f=>f.u===u));},
   // a friend's link opened the game
-  linked(code){if(this.code!==code)this.lk=code;},
+  linked(code){let L=[];try{L=JSON.parse(localStorage.getItem('te_lk')||'[]');}catch(e){}if(this.code===code||L.includes(code))return;try{localStorage.setItem('te_lk',JSON.stringify([code,...L].slice(0,50)));}catch(e){}this.lk=code;},
   async invite(f){if(NET.bad){NET.show();return;}if(HOME.mm)return;const A=friendArena(ARENAS[SAVE.arena]);const mm=HOME.mm={t0:T+150,real:true,friend:true,botAt:Infinity,arena:A,name:'',code:null,inv:f.n};
     const code=await ONL.createRoom(A,()=>ONL.rpc('invite_friend',{who:f.u,arena_name:A.theme}));if(HOME.mm!==mm)return;if(!code){HOME.mm=null;toast('Could not invite, try again');this.load();return;}mm.code=code;this.pingAt=Date.now();},
   async add(code,done){try{if(!AUTH.user)await ONL.auth();const r=await ONL.rpc('add_friend',{code});
@@ -1712,9 +1712,9 @@ for(const t of['pointerdown','pointermove','pointerup','pointercancel'])addEvent
 const LIVE={k:0,n:0,bad:0,ev:[],
   async open(f){if(this.busy||RPL.on||HOME.mm||ONL.on)return;this.busy=1;let r=null;try{r=await ONL.rpc('watch_friend',{who:f.u,mid:null,after:0});}catch(e){}this.busy=0;if(SCENE!=='home'||HOME.mm||ONL.on||RPL.on)return;
     if(!r||r.err){toast(r?'The battle is over':'Could not connect, try again');if(r)FRS.load();return;}
-    const p=[];for(let i=0;i<14;i++)p.push([2*i,4+(i/7|0),i%7,'?'],[2*i+1,1-(i/7|0),i%7,'?']);this.ev=[];this.u=f.u;this.bad=0;
+    const p=[];for(let i=0;i<14;i++)p.push([2*i,4+(i/7|0),i%7,'?'],[2*i+1,1-(i/7|0),i%7,'?']);if(r.cpu&&Array.isArray(r.p)&&r.p.length===28)p.splice(0,28,...r.p.map(a=>[+a[0],+a[1],+a[2],'?']));this.ev=[];this.u=f.u;this.bad=0;
     const c=this.c={v:1,live:1,nm:r.a.n,nt:r.a.t,ms:r.a.skin,o:r.b.n,ot:r.b.t,os:r.b.skin==='sorc'?'sorc':'wiz',th:r.arena,on:1,m:r.m,tm:r.team,p,e:[]};this.got(r);const n=c.e.length;RPL.open(c);if(n)RPL.seek(n);const k=++this.k;this.loop(k);},
-  got(r){const c=this.c;this.ev.push(...r.ev);const L=[...this.ev];
+  got(r){const c=this.c;this.ev.push(...r.ev);const L=[...this.ev];if(r.cpu){c.e=L;c.eyes=r.eyes|0;c.turn=null;if(r.status==='over'){c.over=1;c.w=r.winner||'d';}if(RPL.on&&RPL.rec===c&&!RPL.cur)G.turn=RPL.team(RPL.n);return;}
     // a tie that is still being decided waits until both chose
     let i=L.length;while(i&&L[i-1].kind==='tie')i--;if(i<L.length&&r.status!=='over')L.length=i;c.e=REC.from(c,L);c.eyes=r.eyes|0;c.turn=r.turn?(r.turn===c.tm?'r':'b'):null;if(r.status==='over'){c.over=1;c.w=r.winner==='d'?'d':r.winner===c.tm?'r':'b';}
     if(RPL.on&&RPL.rec===c&&!RPL.cur)G.turn=RPL.team(RPL.n);},
@@ -1725,9 +1725,19 @@ const LIVE={k:0,n:0,bad:0,ev:[],
   box(){const b=RPL.box();return{x:W/2,y:b.y+b.h/2+8,w:230,h:62};},
   draw(){const b=this.box();chunky(b,RPL.done?'CLOSE':'STOP WATCHING',null,RPL.done?FG.green:FG.red,.9);if(!RPL.done){const y=b.y-54,a=.55+.45*Math.sin(T/260);ctx.save();ctx.fillStyle='rgba(20,8,50,.72)';rrect(W/2-52,y-17,104,34,17);ctx.fill();ctx.globalAlpha=a;ctx.fillStyle='#ff3a3a';ctx.beginPath();ctx.arc(W/2-29,y,8,0,7);ctx.fill();ctx.globalAlpha=1;outlined('LIVE',W/2+11,y+8,LF(22),'#fff','#1a0640',4);ctx.restore();}},
 };
+// CAST = a battle against a computer player runs only on this phone. While a friend is online its moves are sent, so he can watch
+const CAST={g:null,sent:0,t0:0,c:null,busy:0,at:0,
+  async tick(){if(this.busy||!FRS.cast)return;const live=SCENE==='game'&&G.started&&!RPL.on&&!ONL.on&&!TUT.on,over=!live||!!G.over||G.t0!==this.t0;
+    if(!this.g){if(!live||G.over||!FRS.on||!FRS.live())return;this.g=crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));this.t0=G.t0;this.sent=0;this.at=0;this.bad=0;this.c=REC.cur;
+      this.i={arena_name:THEME,foe:{n:G.oppName||'Computer',t:G.oppTr??null,skin:G.oppSkin},pos:(REC.cur?REC.cur.p:pieces.map(p=>[REC.id(p),p.r,p.c])).map(p=>[p[0],p[1],p[2]])};}
+    else if(!over&&REC.cur)this.c=REC.cur;
+    const E=this.c?this.c.e:[],fin=this.t0&&over?(this.c&&this.c.w)||'b':null;if(!fin&&E.length<=this.sent&&Date.now()-this.at<30000)return;
+    this.busy=1;const g=this.g,evs=E.slice(this.sent,this.sent+60).map((e,k)=>({...e,n:this.sent+k+1})),all=this.sent+evs.length>=E.length;
+    try{const n=await ONL.rpc('live_put',{mid:g,...this.i,from_n:this.sent,evs,fin:all?fin:null});this.at=Date.now();this.bad=0;const ok=n===this.sent+evs.length;this.sent=n|0;if(fin&&all&&ok)this.g=null;}catch(e){this.at=Date.now()-25000;if(++this.bad>4)this.g=null;}this.busy=0;}};
+setInterval(()=>CAST.tick(),1500);
 // EYES = how many friends are watching right now: both players and the viewers see it in the top corner. Nobody = nothing there
-const EYES={n:0,m:null,async ask(){const m=ONL.on&&FRS.watch&&!G.over?ONL.m:null;if(!m){this.n=0;this.m=null;return;}if(document.hidden)return;try{const n=await ONL.rpc('match_eyes_now',{m});if(ONL.m===m){this.m=m;this.n=n|0;}}catch(e){}},
-  now(){return RPL.on?(RPL.rec.live&&!RPL.done?RPL.rec.eyes|0:0):ONL.on&&this.m===ONL.m?this.n:0;},
+const EYES={n:0,m:null,async ask(){const m=!G.over&&FRS.watch?ONL.on?ONL.m:CAST.g:null;if(!m){this.n=0;this.m=null;return;}if(document.hidden)return;try{const n=await ONL.rpc('match_eyes_now',{m});if(ONL.m===m||CAST.g===m){this.m=m;this.n=n|0;}}catch(e){}},
+  now(){return RPL.on?(RPL.rec.live&&!RPL.done?RPL.rec.eyes|0:0):this.m&&this.m===(ONL.on?ONL.m:CAST.g)?this.n:0;},
   draw(){const n=this.now();if(!n||G.phase!=='play')return;const t=String(n);ctx.save();ctx.font=LF(21);const w=ctx.measureText(t).width+58,x=W-OX-8-w,y=Math.max(M.cb-8,8-OY+IT+17);ctx.fillStyle='rgba(24,10,60,.88)';ctx.strokeStyle='#ffe9a8';ctx.lineWidth=2.5;rrect(x,y-17,w,34,17);ctx.fill();ctx.stroke();
     ctx.translate(x+25,y);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-13,0);ctx.quadraticCurveTo(0,-15,13,0);ctx.quadraticCurveTo(0,15,-13,0);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,5.4,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(1.6,-1.8,1.7,0,7);ctx.fill();outlined(t,18,8,LF(21),'#ffe066','#1a0640',4,'left');ctx.restore();}};
 setInterval(()=>EYES.ask(),7000);
@@ -1736,7 +1746,7 @@ function drawLog(P,w){const per=Math.max(3,Math.min(7,Math.floor((H2-350)/LOG_R)
   if(!L.length){drawScroll(0,-110,2.6);outlined('No battles yet',0,10,LF(30),'#fff','#1a0640',6);['Finish a match and it will wait for you','here. You can watch it again.'].forEach((l,i)=>outlined(l,0,52+i*28,LF(19),'#d8c8ff','#1a0640',4));}
   else{const pages=Math.ceil(L.length/per);P.page=Math.max(0,Math.min(pages-1,P.page||0));RPL.page=P.page;let ry=-h/2+62;
     L.slice(P.page*per,P.page*per+per).forEach((m,i)=>{const id='lg'+i,win=m.w==='r',dr=m.w==='d',o=REC.opp(m),x0=-cw/2+154;card(-cw/2,ry,cw,LOG_R-8);ctx.fillStyle=dr?'#8a8aa8':win?'#3aa01e':'#d0384a';rrect(-cw/2+10,ry+22,62,58,12);ctx.fill();outlined(dr?'DRAW':win?'WIN':'LOSS',-cw/2+41,ry+58,LF(18),'#fff','#1a0640',4);
-      ctx.save();ctx.translate(-cw/2+112,ry+51);ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(0,0,33,0,7);ctx.fill();drawAv(null,30,true,o.skin);ctx.restore();
+      ctx.save();ctx.translate(-cw/2+112,ry+51);ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(0,0,33,0,7);ctx.fill();drawAv(null,30,false,o.skin);ctx.restore();
       ctx.font=LF(o.n.length>13?19:23);const nw=ctx.measureText(o.n).width;outlined(o.n,x0,ry+34,LF(o.n.length>13?19:23),'#fff','#1a0640',5,'left');
       // online opponents have a card with their numbers
       if(m.on){ctx.save();ctx.strokeStyle='#ffe066';ctx.lineWidth=4;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x0+nw+13,ry+19);ctx.lineTo(x0+nw+20,ry+26);ctx.lineTo(x0+nw+13,ry+33);ctx.stroke();ctx.restore();let x=x0;const st=(ic,v)=>{const t=(v|0).toLocaleString('en-US');sprite(ic,x+12,ry+54,25);outlined(t,x+30,ry+61,LF(19),'#ffe066','#1a0640',4,'left');ctx.font=LF(19);x+=48+ctx.measureText(t).width;};if(o.t!=null)st('u_trophy',o.t);if(o.w!=null)st('u_battle',o.w);}
@@ -1747,7 +1757,7 @@ function drawLog(P,w){const per=Math.max(3,Math.min(7,Math.floor((H2-350)/LOG_R)
   ctx.restore();}
 // the opponent of a past battle: numbers, a friend request, report or block
 function drawOpp(P,w){const m=P.m,o=REC.opp(m),h=632,y=panelFrame('OPPONENT',w,h),cw=w-60;P.acts=[];ctx.save();ctx.translate(W/2,y);const btn=(id,by,bh,lb,c,f)=>{chunky({x:0,y:by,w:cw,h:bh},lb,null,c);btnBox(id,W/2,y+by,cw,bh);P.acts.push({id,f});};
-  ctx.save();ctx.translate(0,-h/2+136);ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.arc(0,0,66,0,7);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();drawAv(null,58,true,o.skin);ctx.restore();outlined(o.n,0,-h/2+246,LF(o.n.length>12?30:36),'#fff','#1a0640',7);
+  ctx.save();ctx.translate(0,-h/2+136);ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.arc(0,0,66,0,7);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();drawAv(null,58,false,o.skin);ctx.restore();outlined(o.n,0,-h/2+246,LF(o.n.length>12?30:36),'#fff','#1a0640',7);
   const S=[['u_trophy','Trophies',o.t],['u_battle','Wins',o.w],[null,'Level',o.lv]].filter(z=>z[2]!=null),bw=(cw-(S.length-1)*10)/S.length;S.forEach(([ic,t,v],i)=>{const x=-cw/2+i*(bw+10),c=x+bw/2,yy=-h/2+272;card(x,yy,bw,112);if(ic)sprite(ic,c,yy+28,36);else{ctx.save();ctx.translate(c,yy+28);ctx.scale(.9,.9);ctx.fillStyle='#ffd23a';ctx.strokeStyle='#7a3400';ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?8:19;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q);}ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
     outlined((v|0).toLocaleString('en-US'),c,yy+75,LF(28),'#ffe066','#1a0640',5);outlined(t,c,yy+99,LF(16),'#d8c8ff','#1a0640',3);});
   btn('see',h/2-160,60,'WATCH THE BATTLE',FG.blue,()=>RPL.open(m));
@@ -1934,7 +1944,7 @@ function drawPanelInner(P,w){if(P.type==='friends'){drawFriends(P,w);return;}if(
    [1,0,2].forEach((ri,slot)=>{const p=all[ri];if(!p)return;const big=ri===0,pw=big?cw*.36:cw*.29,ph=big?196:166,px=(slot-1)*(cw*.335),top=base-ph;const m=MED[ri];
      ctx.save();const g=ctx.createLinearGradient(0,top,0,base);g.addColorStop(0,m[1]);g.addColorStop(1,m[2]);ctx.fillStyle=g;ctx.strokeStyle=m[0];ctx.lineWidth=3;rrect(px-pw/2,top,pw,ph,18);ctx.fill();ctx.stroke();
      ctx.fillStyle='rgba(20,6,50,.35)';rrect(px-pw/2+6,top+ph-66,pw-12,60,12);ctx.fill();ctx.restore();
-     ctx.save();ctx.translate(px,top+(big?58:52));ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(0,0,(big?40:34)+4,0,7);ctx.fill();drawAv(null,big?40:34,ri===1,p.skin);ctx.restore();
+     ctx.save();ctx.translate(px,top+(big?58:52));ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(0,0,(big?40:34)+4,0,7);ctx.fill();drawAv(null,big?40:34,false,p.skin);ctx.restore();
      ctx.save();ctx.fillStyle=m[1];ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,top,17,0,7);ctx.fill();ctx.stroke();ctx.restore();outlined(String(ri+1),px,top+7,'20px "Lilita One",Arial','#fff',m[2],4);
      if(big){ctx.save();ctx.translate(px,top-26);ctx.fillStyle='#ffd23a';ctx.strokeStyle='#7a3400';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-18,8);ctx.lineTo(-20,-8);ctx.lineTo(-9,0);ctx.lineTo(0,-12);ctx.lineTo(9,0);ctx.lineTo(20,-8);ctx.lineTo(18,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
      const nm=p.n.length>11?p.n.slice(0,10)+'…':p.n;outlined(nm,px,top+ph-46,(big?'18px':'16px')+' "Lilita One",Arial',p.me?'#ffe066':'#fff','#1a0640',4);
@@ -2159,7 +2169,7 @@ if(PLAT==='android'){const onUrl=u=>{const m=/^com\.royolodev\.tinyelementals:\/
   try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A){
     // Android back button: in a match nothing is lost by accident; on a side page go to Battle; on Battle leave the app
     A.addListener('backButton',()=>{if(HOME.ad)return;const um=document.querySelector('#netModal,#updModal');if(um){if(um.lock)try{A.minimizeApp();}catch(e){}else um.remove();return;}if(RPL.on){RPL.close();return;}if(SCENE!=='home'){toastGame(TUT.on?'Tap SKIP to leave':'Tap Leave to quit the match');return;}if(HOME.menu){HOME.menu=0;return;}if(HOME.panel){HOME.panel=HOME.panel.back||null;return;}if(curTab()!==TAB_BATTLE){goTab(TAB_BATTLE);return;}try{A.minimizeApp();}catch(e){}});
-    A.addListener('appUrlOpen',ev=>onUrl(ev&&ev.url));A.getLaunchUrl().then(r=>onUrl(r&&r.url)).catch(()=>{});}}catch(e){}}{const fc=new URLSearchParams(location.search).get('friend')||'';if(FR_ON&&/^\d{8}$/.test(fc))setTimeout(()=>FRS.linked(fc),1800);}{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);
+    A.addListener('appUrlOpen',ev=>onUrl(ev&&ev.url));A.getLaunchUrl().then(r=>onUrl(r&&r.url)).catch(()=>{});}}catch(e){}}{const fc=new URLSearchParams(location.search).get('friend')||'';if(FR_ON&&/^\d{8}$/.test(fc)){try{const u=new URL(location.href);u.searchParams.delete('friend');history.replaceState(null,'',u);}catch(e){}setTimeout(()=>FRS.linked(fc),1800);}}{const rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(rc.length===5&&PLAT!=='poki')setTimeout(()=>friendDlg(rc),1800);
  if(PLAT==='poki')setTimeout(()=>{try{const r=(window.PokiSDK&&PokiSDK.getURLParam&&PokiSDK.getURLParam('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(r.length===5&&ONL.avail())friendDlg(r);}catch(e){}},2500);}
 // ---- coins live on the server (store builds). Poki keeps them in the local save.
 const WAL={ok:false,dead:false,
@@ -2395,7 +2405,7 @@ function drawWheel(x,y,r,ang,big,lights){ctx.save();ctx.translate(x,y);const n=W
   ctx.restore();}
 function spinWheel(bonus,srv){if(WAL.on()&&srv==null){if(HOME.spinBusy)return;HOME.spinBusy=1;WAL.call('spin',{extra:!!bonus}).then(w=>{HOME.spinBusy=0;if(w.err||w.idx==null){toast(/already/.test(w.err||'')?'Next free spin is on the way':'Could not spin, try again');if(!bonus&&/already/.test(w.err||'')){SAVE.spinAt=clk()+3600e3;save();}return;}spinWheel(bonus,w.idx);});return;}
   sfx('spin');if(!bonus)quest('spin');let tot=WHEEL_W.reduce((a,b)=>a+b),r=Math.random()*tot,i=0;while(r>=WHEEL_W[i]){r-=WHEEL_W[i];i++;}if(srv!=null)i=srv;
-  const n=WHEEL.length,target=-i*2*Math.PI/n+(Math.random()-.5)*1.2*Math.PI/n;HOME.wheel={t0:T,from:HOME.wang||0,to:target-6*2*Math.PI,idx:i,done:false,bonus:!!bonus,paid:srv!=null};if(!bonus)SAVE.spinAt=clk()+24*3600e3;save();}
+  const n=WHEEL.length,target=-i*2*Math.PI/n+(Math.random()-.5)*1.2*Math.PI/n;HOME.wheel={t0:T,from:((HOME.wang||0)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),to:target-6*2*Math.PI,idx:i,done:false,bonus:!!bonus,paid:srv!=null};if(!bonus)SAVE.spinAt=clk()+24*3600e3;save();}
 function drawWheelOverlay(){const w=HOME.wheel;if(!w)return;const dur=4200,u=Math.min(1,(T-w.t0)/dur),e=1-Math.pow(1-u,3.4),ang=w.from+(w.to-w.from)*e;HOME.wang=ang;
   ctx.fillStyle='rgba(20,6,40,.8)';ctx.fillRect(0,-OY,W,H2);ctx.save();ctx.translate(W/2,470);ctx.rotate(T/3000);for(let i=0;i<12;i++){ctx.rotate(Math.PI/6);const rg=ctx.createLinearGradient(0,0,0,-420);rg.addColorStop(0,'rgba(255,220,120,.35)');rg.addColorStop(1,'rgba(255,220,120,0)');ctx.fillStyle=rg;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-40,-420);ctx.lineTo(40,-420);ctx.closePath();ctx.fill();}ctx.restore();
   outlined('DAILY SPIN',W/2,215,'48px "Lilita One",Arial','#ffe066','#3a1450',10);
@@ -2597,7 +2607,8 @@ const AVS=[{k:'av_wiz',n:'Wizard',lv:1,skin:'wiz'},{k:'av_sfire',n:'Sorceress',l
 const SKINS=[{k:'wiz',n:'Wizards',h:'h_calm'},{k:'sorc',n:'Sorceresses',h:'S_h_calm'}];
 function avOK(a){return a.lv?lvlOf(SAVE.xp).l>=a.lv:(SAVE.avOwn||[]).includes(a.k);}
 function drawHead(kk,r){if(!IMG[kk])return;ctx.translate(0,r*.15);if(SPV[kk])pic(kk,SPV[kk][0],SPV[kk][1]-40,r*1.76/OW(kk)*.95);else{const ow=OW(kk),oh=OH(kk);pic(kk,ow/2,oh/2,r*1.76/ow);}}
-function drawAv(k,r,blue,skin){ctx.save();ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.clip();if(k&&k.startsWith('hd:'))drawHead(k.slice(3),r);else if(!IMG[k]){const kk=(skin==='sorc'?(blue?'SB_':'S_'):(blue?'B_':''))+'h_calm';drawHead(kk,r);}else{const im=IMG[k];ctx.drawImage(im,-r,-r,r*2,r*2);}ctx.restore();}
+// the same picture of a player everywhere: friends, ranks, battle log (only the opponent inside a battle is drawn in blue)
+function drawAv(k,r,blue,skin){if(!k&&!blue)k=skin==='sorc'?'av_sfire':'av_wiz';ctx.save();ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.clip();if(k&&k.startsWith('hd:'))drawHead(k.slice(3),r);else if(!IMG[k]){const kk=(skin==='sorc'?(blue?'SB_':'S_'):(blue?'B_':''))+'h_calm';drawHead(kk,r);}else{const im=IMG[k];ctx.drawImage(im,-r,-r,r*2,r*2);}ctx.restore();}
 function drawNewEmo(){const n=HOME.newEmo;if(!n)return;const a=T-n.t0;if(a<0)return;if(a>2600){HOME.newEmo=null;return;}const f=Math.min(1,a/200,(2600-a)/300);ctx.save();ctx.globalAlpha=f;ctx.fillStyle='rgba(20,6,40,.75)';ctx.fillRect(0,-OY,W,H2);
   ctx.translate(W/2,H/2-20);ctx.rotate(T/2500);for(let i=0;i<12;i++){ctx.rotate(Math.PI/6);ctx.fillStyle='rgba(255,220,120,.18)';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-40,-380);ctx.lineTo(40,-380);ctx.closePath();ctx.fill();}ctx.restore();
   ctx.save();ctx.globalAlpha=f;outlined('NEW EMOTE!',W/2,H/2-200,'46px "Lilita One",Arial','#ffe066','#3a1450',9);const k=ease.back(Math.min(1,a/420));ctx.translate(W/2,H/2-20);ctx.scale(k,k);emCard(n.k,0,0,300);ctx.restore();}
@@ -2725,7 +2736,7 @@ function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;s
 const CPU_REWARD=15;
 function goHome(skipInter){RM.bye();RM.reset();const won=G.over==='r'&&!skipInter;if(!G.over&&REC.cur)REC.end('b','l');HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;G.snap=null;RVW.home(won);battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={EYES,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={EYES,CAST,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,goHome2:()=>goHome(true),get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
