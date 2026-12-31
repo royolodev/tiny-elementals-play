@@ -1886,9 +1886,9 @@ const ACH=[
  {id:'online25',t:'Win 25 online games',st:'onw',n:25,c:3000,ic:'u_trophy'},
  {id:'spin30',t:'Spin the wheel 30 times',ev:'spin',n:30,c:1500,ic:'u_gear'},
  {id:'chest20',t:'Open 20 chests',ev:'chest',n:20,c:2000,ic:'u_shop'},
- {id:'clean1',t:'Win with all 10 soldiers alive',ev:'clean',n:1,c:1500,ic:'u_trophy'}];
+ {id:'clean1',t:'Win without losing a soldier',ev:'clean12',n:1,c:1500,ic:'u_trophy'}];
 const ARENA_EMO=[[1,8],[2,9],[3,12]];
-function achS(){if(!SAVE.ach||typeof SAVE.ach!=='object')SAVE.ach={c:{},d:[]};SAVE.ach.c=SAVE.ach.c||{};SAVE.ach.d=SAVE.ach.d||[];return SAVE.ach;}
+function achS(){if(!SAVE.ach||typeof SAVE.ach!=='object')SAVE.ach={c:{},d:[]};SAVE.ach.c=SAVE.ach.c||{};SAVE.ach.d=SAVE.ach.d||[];if(!SAVE.ach.m12){SAVE.ach.m12=1;if(SAVE.ach.c.clean)SAVE.ach.c.clean12=1;}return SAVE.ach;}
 function achBump(ev,n){const A=achS();A.c[ev]=(A.c[ev]||0)+(n||1);}
 function achVal(a){if(a.c&&SAVE.sg&&WAL.on()){if(a.st==='games')return SAVE.sg.g;if(a.id==='online25')return SAVE.sg.o;} // coins are paid by the server's own count
   if(a.st)return SAVE[a.st]||0;return achS().c[a.ev]||0;}
@@ -2757,7 +2757,10 @@ function drawVsIntro(){if(!G.intro)return;const t=T-G.intro;if(t>VS_MS){G.intro=
 function walFinish(res){if(!WAL.on()||!STAKE)return;if(STAKE.real){setTimeout(()=>WAL.refresh(),1500);return;}const st=STAKE;if(st.done)return;const go=g=>{if(g)return WAL.call('cpu_finish',{g,res});};
   // the game id may still be on its way from cpu_start: wait for it, so the result (and rewards that depend on it) are counted
   WAL.lastFin=st.g?go(st.g):new Promise(r=>{let n=0;const iv=setInterval(()=>{if(st.g||++n>40){clearInterval(iv);r(go(st.g));}},150);});st.done=1;}
-function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;save();return;}walFinish(win?'w':'l');quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(pieces.filter(p=>p.team==='r'&&!p.dead&&p.item!=='flag'&&p.item!=='air').length>=10)quest('clean');}SAVE.games++;SAVE.since=SAVE.since||Date.now();{const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:win?1:0,o:G.oppName||'Computer',ar:THEME,d,xp:win?(on?40:20):(on?15:8),on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);}
+// my soldiers still standing (12 at the start, without the flag and the trap)
+function myAlive(){return pieces.filter(p=>p.team==='r'&&!p.dead&&p.item!=='flag'&&p.item!=='air').length;}
+// winning without losing a soldier counts against a friend too (the server pays it once per player)
+function settleMatch(win){if(win&&myAlive()>=12)achBump('clean12');if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;save();return;}walFinish(win?'w':'l');quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(myAlive()>=10)quest('clean');}SAVE.games++;SAVE.since=SAVE.since||Date.now();{const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:win?1:0,o:G.oppName||'Computer',ar:THEME,d,xp:win?(on?40:20):(on?15:8),on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);}
   SAVE.cw=Math.min(6,(SAVE.cw||0)+2);if(win)SAVE.wins++;SAVE.stk=win?(SAVE.stk||0)+1:0;SAVE.bstk=Math.max(SAVE.bstk||0,SAVE.stk);SAVE.xp+=win?(STAKE&&STAKE.online?40:20):(STAKE&&STAKE.online?15:8);
   if(STAKE&&STAKE.online){SAVE.onl++;if(win){SAVE.onw++;quest('online');SAVE.coins+=STAKE.prize;SAVE.tr+=30;}else SAVE.tr=Math.max(0,SAVE.tr-15);SAVE.best=Math.max(SAVE.best,SAVE.tr);}
   else if(win){quest('cpu');SAVE.coins+=CPU_REWARD;}save();}
