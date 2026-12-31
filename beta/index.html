@@ -25,7 +25,7 @@ p{font-size:14px;opacity:.85;text-align:center;margin:10px 0 0;line-height:1.5}
 <canvas id="c"></canvas><canvas id="intro"></canvas>
 <div id="load"></div><div id="safe"></div>
 </div>
-<script>window.TE={"v4":1,"plat": "web", "friends": 1, "replay": 1, "v4": 1, "supabaseUrl": "https://eyrjlmtywdbfqddvhgyi.supabase.co", "supabaseKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5cmpsbXR5d2RiZnFkZHZoZ3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjc1NTgsImV4cCI6MjExMzYwMzU1OH0.7rRqboze6lN47PySEuS-5I2fUsGiQRYVrCYAmPlujtU", "appScheme": "com.royolodev.tinyelementals"};</script>
+<script>window.TE={"plat": "web", "friends": 1, "replay": 1, "v4": 1, "supabaseUrl": "https://eyrjlmtywdbfqddvhgyi.supabase.co", "supabaseKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5cmpsbXR5d2RiZnFkZHZoZ3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjc1NTgsImV4cCI6MjExMzYwMzU1OH0.7rRqboze6lN47PySEuS-5I2fUsGiQRYVrCYAmPlujtU", "appScheme": "com.royolodev.tinyelementals"};</script>
 <script>
 // test hook: ?wtick=1 drives the game loop from a worker so it keeps running in a hidden tab (two-player tests)
 if(/[?&]wtick=1/.test(location.search)){const q=[];let ft=performance.now();window.requestAnimationFrame=cb=>{q.push(cb);return 1;};const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),33)'],{type:'text/javascript'})));wk.onmessage=()=>{ft+=33;q.splice(0).forEach(f=>f(ft));};}
@@ -1541,7 +1541,7 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
   card(f){const st=f.s==='on'?'Online':f.s==='match'?'In a match':'Last seen: '+this.ago(f.ago),B=[];if(f.s==='match'&&this.watch)B.push({t:'WATCH LIVE',c:'blue',f:d=>{d.close();LIVE.open(f);}});if(f.s==='on')B.push({t:'INVITE TO PLAY',c:'green',f:d=>{d.close();this.invite(f);}});
     B.push({t:'REMOVE FRIEND',c:'red',f:d=>{const b=d.bs[B.length-2];if(!b.dataset.sure){b.dataset.sure=1;b.textContent='SURE? REMOVE';return;}d.close();ONL.rpc('remove_friend',{who:f.u}).then(()=>{toast('Removed');this.load();},()=>toast('Could not remove, try again'));}},{t:'CLOSE',c:'gray'});
     const w=dlg('playerModal',f.n,[st,`Level ${f.lv||1} · ${(f.t||0).toLocaleString('en-US')} trophies`],B);if(!w)return;const a=document.createElement('div');a.textContent='Report or block';a.style.cssText='margin:12px auto 0;padding:8px;font-size:14px;color:#c8b4ee;text-decoration:underline;cursor:pointer;width:max-content';w.firstElementChild.appendChild(a);
-    a.onclick=()=>{w.remove();playerDlg({u:f.u,n:f.n,t:f.t,lv:f.lv,g:f.g});};},
+    a.onclick=()=>{w.remove();playerDlg({u:f.u,n:f.n,t:f.t,lv:f.lv});};},
   share(){const text=`Be my friend in Tiny Elementals! My number: ${this.codeTxt()}`;shareRoom2(text,this.link());},
   open(b){const id=b.id;if(id==='quick'){if(NET.bad){NET.show();return;}startRoom(1);}else if(id==='add'){HOME.panel={type:'addfr',t0:T};if(!this.code)this.load();QR.lib();}},
 };
@@ -2081,11 +2081,11 @@ const ARENA_N={garden:'Garden',earth:'Earth Peak',water:'Water Lagoon',fire:'Fir
 function lvTitle(l){return l>=35?'Grand Sorcerer':l>=20?'Archmage':l>=10?'Elementalist':l>=5?'Adept':'Apprentice';}
 // real players from the server (cached a minute), topped up with made-up players while there are few
 const RANKS={};function rankFetch(tab){if(!WAL.on()||!WAL.ok)return;const R=RANKS[tab];if(R&&(R.busy||Date.now()-R.at<60000))return;RANKS[tab]=Object.assign(R||{},{busy:1});
-  ONL.rpc('leaderboard_v2',{period:tab}).then(d=>{RANKS[tab]={at:Date.now(),list:(d&&d.list)||[],me:d?d.me:0};},()=>{RANKS[tab]=Object.assign(RANKS[tab]||{},{busy:0,at:Date.now()});});}
-// real players only: whoever the server lists, plus me
-function rankList(tab){rankFetch(tab);const R=RANKS[tab],g=SAVE.games||0,me={n:SAVE.name||'You',t:R&&R.list?R.me|0:tab==='all'?SAVE.tr||0:0,lv:lvlOf(SAVE.xp).l,skin:SAVE.skin||'wiz',wr:g?Math.round(100*SAVE.wins/g):0,g,me:1};
+  ONL.rpc('leaderboard_v2',{period:tab}).then(d=>{RANKS[tab]={at:Date.now(),list:(d&&d.list)||[],me:d?d.me:0,g:d?d.g:null};},()=>{RANKS[tab]=Object.assign(RANKS[tab]||{},{busy:0,at:Date.now()});});}
+// real players only: whoever the server lists, plus me. Games = online battles only; equal trophies: fewer battles is higher
+function rankList(tab){rankFetch(tab);const R=RANKS[tab],g=SAVE.games||0,me={n:SAVE.name||'You',t:R&&R.list?R.me|0:tab==='all'?SAVE.tr||0:0,lv:lvlOf(SAVE.xp).l,skin:SAVE.skin||'wiz',wr:g?Math.round(100*SAVE.wins/g):0,g:R&&R.g!=null?R.g|0:SAVE.onl||0,me:1};
   const real=((R&&R.list)||[]).filter(x=>!x.me).map(x=>({u:x.u,n:x.n||'Player',t:x.t|0,lv:x.lv||1,skin:x.skin==='sorc'?'sorc':'wiz',g:x.g|0,wr:x.g?Math.round(100*x.w/x.g):0}));
-  const all=R&&R.list?real.concat([me]).sort((a,b)=>b.t-a.t):[];me.rank=all.indexOf(me)+1;return{all,me,note:!WAL.on()||(R&&!R.list&&!R.busy)?'Connect to see other players':!R||!R.list?'Loading players…':real.length<6?'Win online battles to climb the ranks':''};}
+  const all=R&&R.list?real.concat([me]).sort((a,b)=>b.t-a.t||(R.g!=null?a.g-b.g||(a.n<b.n?-1:a.n>b.n?1:0):0)):[];me.rank=all.indexOf(me)+1;return{all,me,note:!WAL.on()||(R&&!R.list&&!R.busy)?'Connect to see other players':!R||!R.list?'Loading players…':real.length<6?'Win online battles to climb the ranks':''};}
 function myStats(){const g=SAVE.games||0;return{me:1,n:SAVE.name||'You',skin:SAVE.skin||'wiz',lv:lvlOf(SAVE.xp).l,tr:SAVE.tr||0,g,w:SAVE.wins||0,l:g-(SAVE.wins||0),xp:SAVE.xp||0,stk:SAVE.stk||0,bstk:SAVE.bstk||0,onl:SAVE.onl||0,onw:SAVE.onw||0,fl:SAVE.fl||0,trp:SAVE.trp||0,dur:SAVE.dur||0,since:SAVE.since||Date.now(),tp:SAVE.tp||{},rec:SAVE.rec||[]};}
 function panelTap(x,y){const P=HOME.panel,b=P.box;if(!b)return;if(!PAGE_MODE&&Math.hypot(x-(b.x+b.w/2-14),y-(b.y-b.h/2+14))<34||Math.abs(x-b.x)>b.w/2+10||Math.abs(y-b.y)>b.h/2+20){HOME.panel=P.back||null;return;}
   const hitB=id=>{const q=P.btn&&P.btn[id];return q&&Math.abs(x-q.x)<q.w/2&&Math.abs(y-q.y)<q.h/2;};
