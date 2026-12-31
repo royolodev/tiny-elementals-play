@@ -25,7 +25,7 @@ p{font-size:14px;opacity:.85;text-align:center;margin:10px 0 0;line-height:1.5}
 <canvas id="c"></canvas><canvas id="intro"></canvas>
 <div id="load"></div><div id="safe"></div>
 </div>
-<script>window.TE={"plat": "web", "friends": 1, "replay": 1, "v4": 1, "supabaseUrl": "https://eyrjlmtywdbfqddvhgyi.supabase.co", "supabaseKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5cmpsbXR5d2RiZnFkZHZoZ3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjc1NTgsImV4cCI6MjExMzYwMzU1OH0.7rRqboze6lN47PySEuS-5I2fUsGiQRYVrCYAmPlujtU", "appScheme": "com.royolodev.tinyelementals"};</script>
+<script>window.TE={"v4":1,"plat": "web", "friends": 1, "replay": 1, "v4": 1, "supabaseUrl": "https://eyrjlmtywdbfqddvhgyi.supabase.co", "supabaseKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5cmpsbXR5d2RiZnFkZHZoZ3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjc1NTgsImV4cCI6MjExMzYwMzU1OH0.7rRqboze6lN47PySEuS-5I2fUsGiQRYVrCYAmPlujtU", "appScheme": "com.royolodev.tinyelementals"};</script>
 <script>
 // test hook: ?wtick=1 drives the game loop from a worker so it keeps running in a hidden tab (two-player tests)
 if(/[?&]wtick=1/.test(location.search)){const q=[];let ft=performance.now();window.requestAnimationFrame=cb=>{q.push(cb);return 1;};const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),33)'],{type:'text/javascript'})));wk.onmessage=()=>{ft+=33;q.splice(0).forEach(f=>f(ft));};}
@@ -434,6 +434,7 @@ function drawBoard(){const th=THEMES[THEME];document.body.style.background=th.da
   // player cards
   playerCard(M.cb,'b',G.oppName||'Opponent');
   if((G.phase==='play'||!G.phase)&&!(RPL.on&&!RPL.box().own))playerCard(M.cr,'r',RPL.on&&RPL.rec.live?RPL.rec.nm:SAVE.name||'You');
+  EYES.draw();
   if(G.sel){const p=G.sel;ctx.save();ctx.strokeStyle='#ffe066';ctx.lineWidth=4;ctx.strokeRect(BX+p.c*CELL+3,BY+p.r*CH+3,CELL-6,CH-6);ctx.restore();}
   // turn / setup ribbon
   if(G.phase&&G.phase!=='play'&&!ONL.waitArmy&&!(G.intro&&T-G.intro<VS_MS)){const msg={flag:'Place your flag!',trap:'Place your secret trap!',ready:'Ready?'}[G.phase];if(!TUT.on){const y=BY+ROWS*CH/2-CH/2+18,p=1+.03*Math.sin(T/260);ctx.save();ctx.translate(W/2,y);ctx.scale(p,p);ctx.textAlign='center';ctx.font='46px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='rgba(40,60,10,.75)';ctx.strokeText(msg,0,0);ctx.fillStyle='#fffbe0';ctx.fillText(msg,0,0);
@@ -1450,14 +1451,6 @@ function dlg(id,title,body,btns){if(document.getElementById(id))return null;cons
   document.body.appendChild(wrap);const close=()=>wrap.remove(),bs=wrap.querySelectorAll('button');btns.forEach((b,i)=>bs[i].onclick=()=>{sfx('click');if(b.f)b.f({close,set:(ti,bo)=>{if(ti)T0.textContent=ti;if(bo)B0.textContent=bo;},bs});else close();});
   wrap.addEventListener('pointerdown',e=>{if(e.target===wrap&&!wrap.lock)close();});return wrap;}
 // a small bar at the top: nothing is covered or darkened and the game goes on under it. o: {t, b, skin, go, f, no}. ✕ or a swipe up = no
-function note(id,o){if(document.getElementById(id))return null;let box=document.getElementById('notes');if(!box){box=document.createElement('div');box.id='notes';box.style.cssText='position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:19;pointer-events:none';document.body.appendChild(box);}
-  const w=document.createElement('div');w.id=id;w.style.cssText="pointer-events:auto;box-sizing:border-box;width:min(94vw,430px);display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:18px;border:2px solid #d8b8ff;background:linear-gradient(#6a32c8,#3a1a86);box-shadow:0 6px 18px rgba(0,0,0,.45);font-family:'Lilita One',Arial;touch-action:none;transform:translateY(-140%);transition:transform .28s cubic-bezier(.2,1.3,.5,1)";
-  const B=(t,g,b,l)=>{const e=document.createElement('button');e.textContent=t;if(l)e.setAttribute('aria-label',l);e.style.cssText=`flex:none;min-width:40px;height:40px;padding:0 ${l?0:14}px;font:17px 'Lilita One',Arial;border-radius:12px;border:2px solid ${b};background:linear-gradient(${g});color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)`;return e;};
-  const av=document.createElement('canvas');av.width=av.height=88;av.style.cssText='flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.3)';{const old=ctx;ctx=av.getContext('2d');try{ctx.translate(44,44);if(o.skin)drawAv(null,42,false,o.skin);else peopleIcon(0,2,1.45);}catch(e){}finally{ctx=old;}}
-  const tx=document.createElement('div');tx.style.cssText='flex:1;min-width:0;text-align:left';const a=document.createElement('div'),c=document.createElement('div');a.dataset.t=1;a.textContent=o.t;a.style.cssText='color:#ffe066;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';c.textContent=o.b;c.style.cssText='color:#e8dcff;font-size:14px;line-height:1.25';tx.append(a,c);
-  const go=B(o.go,'#8ce05a,#3aa01e','#123a06'),no=B('\u2715','#9a8ab8,#5a4a78','#1a0640','No');w.append(av,tx,go,no);box.appendChild(w);const close=()=>{w.style.transform='translateY(-140%)';w.style.pointerEvents='none';w.id='';setTimeout(()=>w.remove(),260);};
-  go.onclick=()=>{sfx('click');o.f({close,go,w});};const say=()=>{sfx('click');close();if(o.no)o.no();};no.onclick=say;let y0=null;w.addEventListener('pointerdown',e=>{y0=e.target.closest('button')?null:e.clientY;});w.addEventListener('pointermove',e=>{if(y0!=null&&y0-e.clientY>28){y0=null;say();}});
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.transform='none';}));w.close=close;return w;}
 // a real player: their real numbers, report and block
 function playerDlg(p){if(!p||!p.u)return;const say=t=>{if(SCENE==='home')toast(t);else toastGame(t);},hide=()=>{for(const k in RANKS)delete RANKS[k];};
   const L=[`Level ${p.lv||1} · ${(p.t||0).toLocaleString('en-US')} trophies`];if(p.g!=null)L.push(`${p.g} game${p.g===1?'':'s'} played`);
@@ -1502,7 +1495,7 @@ const HB={play:{x:W/2,y:0,w:300,h:92},cpu:{x:W/2-66,y:0,w:172,h:50},friend:{x:W/
 const BUY=false; // real-money purchases: the shop shows COMING SOON until Google Play billing is in (set true then)
 // ---------- friends (hidden until TE.friends is on: the server part is supabase/migrate_018.sql) ----------
 const FR_ON=PLAT!=='poki'&&!!TE.friends,FG={green:['#8ce05a','#3aa01e','#1c5a0a','#123a06'],blue:['#6ac0ff','#2a7ae8','#103f9a','#0a2a6a'],red:['#ff9a9a','#e04a4a','#9a1a1a','#5a0000']},LF=n=>n+'px "Lilita One",Arial';
-const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent:{},asks:0,watch:0,
+const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent:{},asks:0,watch:0,inv:null,want:null,lk:null,ans:null,
   live(){return FR_ON&&ONL.avail()&&!!AUTH.user&&!!AUTH.sb;},
   async load(){if(this.busy)return;this.busy=1;try{if(!AUTH.user)await ONL.auth();const r=await ONL.rpc('my_friends',{});this.code=r.code;this.list=r.list||[];this.on=this.list.filter(f=>f.s!=='off').length;this.err=0;}catch(e){this.err=1;}this.busy=0;this.at=Date.now();},
   codeTxt(){return this.code?this.code.slice(0,4)+' '+this.code.slice(4):'····';},
@@ -1514,21 +1507,22 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
     if(n-this.pingAt<(wait?4000:SCENE==='home'?15000:45000))return;this.pingAt=n;this.ping();},
   async ping(){let r;try{r=await ONL.rpc('friend_ping',{});}catch(e){return;}this.on=r.on|0;const m=HOME.mm;
     if(r.no&&m&&m.inv&&!m.found&&!ONL.joined){HOME.mm=null;ONL.cancel();toast(`${m.inv} can't play right now`);}
-    this.asks='ask'in r;this.watch=!!r.watch;const w=document.getElementById('invModal'),i=r.inv,free=SCENE==='home'&&!HOME.mm&&!TUT.on&&!document.querySelector('#netModal,#updModal,#friendModal,#delModal,#nameModal');if(!i||SCENE!=='home'||HOME.mm){if(w&&!w.busy)w.close();}
-    else if(!w&&!this.no[i.m]&&free)this.asked(i);const q=document.getElementById('askModal');if(q&&(SCENE!=='home'||HOME.mm))q.close();else if(free)this.wants(r.ask);},
-  asked(i){sfx('swoosh');const w=note('invModal',{t:i.n,b:'invites you to play',skin:i.skin==='sorc'?'sorc':'wiz',go:'PLAY',f:d=>{w.busy=1;d.go.disabled=true;d.go.textContent='…';
-      ONL.joinRoom(null,()=>ONL.rpc('answer_invite',{from_who:i.u,yes:true})).then(r=>{d.close();this.no[i.m]=1;if(r!==true){toast('The invite is no longer open');return;}
-        HOME.panel=null;HOME.menu=0;HOME.mm={t0:T,real:true,friend:true,botAt:Infinity,arena:friendArena(ONL.arena),name:i.n,code:'-',joining:true};});},
-    no:()=>{this.no[i.m]=1;ONL.rpc('answer_invite',{from_who:i.u,yes:false}).catch(()=>{});}});},
-  // friend requests (server part: migrate_020). The server that knows them always sends "ask", so nothing shows before it is live
-  wants(q){if(!q||document.getElementById('askModal')||this.no['a'+q.u])return;sfx('swoosh');const w=note('askModal',{t:q.n,b:'wants to be your friend',skin:q.skin==='sorc'?'sorc':'wiz',go:'ACCEPT',f:d=>{d.go.disabled=true;this.no['a'+q.u]=1;
-      ONL.rpc('answer_ask',{from_who:q.u,yes:true}).then(r=>{d.close();if(r&&r.n){toast(`${r.n} is now your friend!`);sfx('coins');this.load();}else toast(r&&r.err==='full'?'Your friends list is full':'The request is no longer open');},()=>{d.close();delete this.no['a'+q.u];toast('Could not connect, try again');});},
-    no:()=>{this.no['a'+q.u]=1;ONL.rpc('answer_ask',{from_who:q.u,yes:false}).catch(()=>{});}});},
+    this.asks='ask'in r;this.watch=!!r.watch;const i=r.inv&&!this.no[r.inv.m]?r.inv:null,q=r.ask&&!this.no['a'+r.ask.u]?r.ask:null;if(i&&(!this.inv||this.inv.m!==i.m)||q&&(!this.want||this.want.u!==q.u))sfx('swoosh');this.inv=i;this.want=q;},
+  // invites, friend requests and friend links wait in the FRIENDS tab, with a number on the tab. Nothing opens over the screen
+  inbox(){const L=[];if(!FR_ON)return L;if(this.inv)L.push({k:'inv',n:this.inv.n,b:'invites you to play',skin:this.inv.skin,go:'PLAY'});if(this.want)L.push({k:'ask',n:this.want.n,b:'wants to be your friend',skin:this.want.skin,go:'ACCEPT'});
+    if(this.lk&&this.lk!==this.code)L.push({k:'lk',n:'Add a friend?',b:'Number '+this.lk.slice(0,4)+' '+this.lk.slice(4),go:'ADD'});return L;},
+  yes(k){if(this.ans)return;if(NET.bad){NET.show();return;}const end=()=>{this.ans=null;};
+    if(k==='inv'){const i=this.inv;if(!i||HOME.mm)return;this.ans=k;ONL.joinRoom(null,()=>ONL.rpc('answer_invite',{from_who:i.u,yes:true})).then(r=>{end();this.no[i.m]=1;this.inv=null;if(r!==true){toast('The invite is no longer open');return;}
+        HOME.panel=null;HOME.menu=0;HOME.mm={t0:T,real:true,friend:true,botAt:Infinity,arena:friendArena(ONL.arena),name:i.n,code:'-',joining:true};},()=>{end();toast('Could not connect, try again');});}
+    else if(k==='ask'){const q=this.want;if(!q)return;this.ans=k;ONL.rpc('answer_ask',{from_who:q.u,yes:true}).then(r=>{end();this.no['a'+q.u]=1;this.want=null;this.pingAt=0;if(r&&r.n){toast(`${r.n} is now your friend!`);sfx('coins');this.load();}else toast(r&&r.err==='full'?'Your friends list is full':'The request is no longer open');},()=>{end();toast('Could not connect, try again');});}
+    else if(this.lk){this.ans=k;this.add(this.lk,(e,n)=>{end();if(!e||!/connect/.test(e))this.lk=null;toast(e||`${n} is now your friend!`);if(!e)sfx('coins');});}},
+  nope(k){if(this.ans)return;if(k==='inv'&&this.inv){const i=this.inv;this.inv=null;this.no[i.m]=1;ONL.rpc('answer_invite',{from_who:i.u,yes:false}).catch(()=>{});}
+    else if(k==='ask'&&this.want){const q=this.want;this.want=null;this.no['a'+q.u]=1;this.pingAt=0;ONL.rpc('answer_ask',{from_who:q.u,yes:false}).catch(()=>{});}else if(k==='lk')this.lk=null;},
   async ask(u,n){if(this.sent[u])return;this.sent[u]=1;try{const r=await ONL.rpc('ask_friend',{who:u});if(r.err&&r.err!=='already'){delete this.sent[u];toast({wait:'Too many requests, try tomorrow',full:'Your friends list is full',full2:'Their friends list is full',off:'Not taking friend requests'}[r.err]||'Could not send the request');return;}
       if(r.n||r.err){this.load();toast(r.n?`${n} is now your friend!`:'You are already friends');}else toast('Friend request sent');}catch(e){delete this.sent[u];toast('Could not send, try again');}},
   is(u){return !!(this.list&&this.list.some(f=>f.u===u));},
-  // a friend's link opened the game: a small bar with one button
-  linked(code){if(this.code===code)return;const w=note('addNote',{t:'Add a friend?',b:'Number '+code.slice(0,4)+' '+code.slice(4),go:'ADD',f:d=>{d.go.disabled=true;d.go.textContent='…';this.add(code,(e,n)=>{d.close();toast(e||`${n} is now your friend!`);if(!e)sfx('coins');});}});return w;},
+  // a friend's link opened the game
+  linked(code){if(this.code!==code)this.lk=code;},
   async invite(f){if(NET.bad){NET.show();return;}if(HOME.mm)return;const A=friendArena(ARENAS[SAVE.arena]);const mm=HOME.mm={t0:T+150,real:true,friend:true,botAt:Infinity,arena:A,name:'',code:null,inv:f.n};
     const code=await ONL.createRoom(A,()=>ONL.rpc('invite_friend',{who:f.u,arena_name:A.theme}));if(HOME.mm!==mm)return;if(!code){HOME.mm=null;toast('Could not invite, try again');this.load();return;}mm.code=code;this.pingAt=Date.now();},
   async add(code,done){try{if(!AUTH.user)await ONL.auth();const r=await ONL.rpc('add_friend',{code});
@@ -1577,10 +1571,13 @@ function drawFriends(P,w){const h=FR_H,y=panelFrame('FRIENDS',w,h),cw=w-40,all=F
     outlined(f.n,-cw/2+88,ry+(f.me?44:33),LF(f.n.length>13?19:23),f.me?'#ffe066':'#fff','#1a0640',5,'left');if(!f.me)outlined(f.s==='on'?'Online':f.s==='match'?'In a match':FRS.ago(f.ago),-cw/2+88,ry+56,LF(16),on?'#9cf08a':'#d8c8ff','#1a0640',3,'left');
     if(!f.me){btnBox(id,W/2,y+ry+36,cw,72);}const tx=play||see?cw/2-144:cw/2-14,tt=(f.t||0).toLocaleString('en-US');ctx.font=LF(21);const tw=ctx.measureText(tt).width;outlined(tt,tx,ry+44,LF(21),'#ffe066','#1a0640',5,'right');sprite('u_trophy',tx-tw-22,ry+36,30);
     if(see)btn(id+'w',cw/2-70,ry+35,112,46,'WATCH',FG.blue,()=>LIVE.open(f));if(play)btn(id+'p',cw/2-70,ry+35,112,46,'PLAY',FG.green,()=>FRS.invite(f));if(!f.me)P.acts.push({id,f:()=>FRS.card(f)});};
-  const by=h/2-54;
+  const by=h/2-54,box=FRS.inbox();let y0=-h/2+78;
+  if(box.length){head('REQUESTS',y0);y0+=16;for(const q of box){const ry=y0,bz=FRS.ans===q.k,rx=cw/2-34,gx=cw/2-116;card(-cw/2,ry,cw,72,1);ctx.save();ctx.translate(-cw/2+44,ry+36);ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(0,0,30,0,7);ctx.fill();if(q.skin)drawAv(null,27,false,q.skin==='sorc'?'sorc':'wiz');else peopleIcon(0,2,.95);ctx.restore();
+      outlined(q.n,-cw/2+84,ry+33,LF(q.n.length>13?18:22),'#ffe066','#1a0640',5,'left');outlined(q.b,-cw/2+84,ry+56,LF(15),'#fff','#1a0640',3,'left');
+      btn('y_'+q.k,gx,ry+35,106,46,bz?'…':q.go,FG.green,()=>FRS.yes(q.k));btn('n_'+q.k,rx,ry+35,46,46,'✕',['#b0a0d0','#6a5a8a','#3a2a5a','#1a0640'],()=>FRS.nope(q.k));y0+=79;}y0+=28;}
   if(!all){outlined(FRS.err?'Could not load, trying again…':'Loading…',0,-20,LF(24),'#d8c8ff','#1a0640',4);}
-  else if(!all.length){peopleIcon(0,-150,3.4);outlined('No friends yet',0,-30,LF(30),'#fff','#1a0640',6);['Tap ADD FRIEND and send your number,','or let a friend scan your code.'].forEach((l,i)=>outlined(l,0,12+i*28,LF(19),'#d8c8ff','#1a0640',4));}
-  else{let ry=-h/2+78;const on=all.filter(f=>f.s!=='off').sort((a,b)=>(a.s==='on'?0:1)-(b.s==='on'?0:1)).slice(0,FR_MAX);
+  else if(!all.length){ctx.translate(0,Math.max(0,y0+235));peopleIcon(0,-150,3.4);outlined('No friends yet',0,-30,LF(30),'#fff','#1a0640',6);['Tap ADD FRIEND and send your number,','or let a friend scan your code.'].forEach((l,i)=>outlined(l,0,12+i*28,LF(19),'#d8c8ff','#1a0640',4));ctx.translate(0,-Math.max(0,y0+235));}
+  else{let ry=y0;const on=all.filter(f=>f.s!=='off').sort((a,b)=>(a.s==='on'?0:1)-(b.s==='on'?0:1)).slice(0,FR_MAX);
     if(on.length){head('ONLINE',ry);ry+=16;on.forEach((f,i)=>{row(f,ry,'on'+i,f.s==='on');ry+=79;});ry+=28;}
     head('ALL FRIENDS',ry);ry+=16;const L=[...all,{me:1,n:SAVE.name,t:SAVE.tr|0,skin:SAVE.skin,s:'on'}].sort((a,b)=>(b.t||0)-(a.t||0)),end=by-44;let per=Math.floor((end-ry)/79);const pages=L.length<=per?1:Math.ceil(L.length/(per=Math.floor((end-52-ry)/79)));
     FRS.page=Math.max(0,Math.min(pages-1,FRS.page));L.slice(FRS.page*per,FRS.page*per+per).forEach((f,i)=>{row(f,ry,'al'+i,false);ry+=79;});
@@ -1719,7 +1716,7 @@ const LIVE={k:0,n:0,bad:0,ev:[],
     const c=this.c={v:1,live:1,nm:r.a.n,nt:r.a.t,ms:r.a.skin,o:r.b.n,ot:r.b.t,os:r.b.skin==='sorc'?'sorc':'wiz',th:r.arena,on:1,m:r.m,tm:r.team,p,e:[]};this.got(r);const n=c.e.length;RPL.open(c);if(n)RPL.seek(n);const k=++this.k;this.loop(k);},
   got(r){const c=this.c;this.ev.push(...r.ev);const L=[...this.ev];
     // a tie that is still being decided waits until both chose
-    let i=L.length;while(i&&L[i-1].kind==='tie')i--;if(i<L.length&&r.status!=='over')L.length=i;c.e=REC.from(c,L);c.turn=r.turn?(r.turn===c.tm?'r':'b'):null;if(r.status==='over'){c.over=1;c.w=r.winner==='d'?'d':r.winner===c.tm?'r':'b';}
+    let i=L.length;while(i&&L[i-1].kind==='tie')i--;if(i<L.length&&r.status!=='over')L.length=i;c.e=REC.from(c,L);c.eyes=r.eyes|0;c.turn=r.turn?(r.turn===c.tm?'r':'b'):null;if(r.status==='over'){c.over=1;c.w=r.winner==='d'?'d':r.winner===c.tm?'r':'b';}
     if(RPL.on&&RPL.rec===c&&!RPL.cur)G.turn=RPL.team(RPL.n);},
   last(){const e=this.ev[this.ev.length-1];return e?+e.n:0;},
   async loop(k){while(k===this.k&&RPL.on&&!this.c.over){await new Promise(f=>setTimeout(f,1800));if(k!==this.k||document.hidden)continue;let r=null;try{r=await ONL.rpc('watch_friend',{who:this.u,mid:this.c.m,after:this.last()});}catch(e){}if(k!==this.k)return;
@@ -1728,6 +1725,12 @@ const LIVE={k:0,n:0,bad:0,ev:[],
   box(){const b=RPL.box();return{x:W/2,y:b.y+b.h/2+8,w:230,h:62};},
   draw(){const b=this.box();chunky(b,RPL.done?'CLOSE':'STOP WATCHING',null,RPL.done?FG.green:FG.red,.9);if(!RPL.done){const y=b.y-54,a=.55+.45*Math.sin(T/260);ctx.save();ctx.fillStyle='rgba(20,8,50,.72)';rrect(W/2-52,y-17,104,34,17);ctx.fill();ctx.globalAlpha=a;ctx.fillStyle='#ff3a3a';ctx.beginPath();ctx.arc(W/2-29,y,8,0,7);ctx.fill();ctx.globalAlpha=1;outlined('LIVE',W/2+11,y+8,LF(22),'#fff','#1a0640',4);ctx.restore();}},
 };
+// EYES = how many friends are watching right now: both players and the viewers see it in the top corner. Nobody = nothing there
+const EYES={n:0,m:null,async ask(){const m=ONL.on&&FRS.watch&&!G.over?ONL.m:null;if(!m){this.n=0;this.m=null;return;}if(document.hidden)return;try{const n=await ONL.rpc('match_eyes_now',{m});if(ONL.m===m){this.m=m;this.n=n|0;}}catch(e){}},
+  now(){return RPL.on?(RPL.rec.live&&!RPL.done?RPL.rec.eyes|0:0):ONL.on&&this.m===ONL.m?this.n:0;},
+  draw(){const n=this.now();if(!n||G.phase!=='play')return;const t=String(n);ctx.save();ctx.font=LF(21);const w=ctx.measureText(t).width+58,x=W-OX-8-w,y=Math.max(M.cb-8,8-OY+IT+17);ctx.fillStyle='rgba(24,10,60,.88)';ctx.strokeStyle='#ffe9a8';ctx.lineWidth=2.5;rrect(x,y-17,w,34,17);ctx.fill();ctx.stroke();
+    ctx.translate(x+25,y);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-13,0);ctx.quadraticCurveTo(0,-15,13,0);ctx.quadraticCurveTo(0,15,-13,0);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,5.4,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(1.6,-1.8,1.7,0,7);ctx.fill();outlined(t,18,8,LF(21),'#ffe066','#1a0640',4,'left');ctx.restore();}};
+setInterval(()=>EYES.ask(),7000);
 const LOG_R=112;
 function drawLog(P,w){const per=Math.max(3,Math.min(7,Math.floor((H2-350)/LOG_R))),h=per*LOG_R+188,y=panelFrame('BATTLE LOG',w,h),cw=w-40,L=P.list||(P.list=REC.list(),setTimeout(()=>{REC.fill();REC.opps();},0),P.list);P.acts=[];ctx.save();ctx.translate(W/2,y);
   if(!L.length){drawScroll(0,-110,2.6);outlined('No battles yet',0,10,LF(30),'#fff','#1a0640',6);['Finish a match and it will wait for you','here. You can watch it again.'].forEach((l,i)=>outlined(l,0,52+i*28,LF(19),'#d8c8ff','#1a0640',4));}
@@ -2481,7 +2484,7 @@ function drawHome(){HOME.anyHover=HOME.anyHoverNow;HOME.anyHoverNow=false;layout
      if(false){ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=10;const tg=ctx.createLinearGradient(0,y-22,0,y+80);tg.addColorStop(0,'#9a5cff');tg.addColorStop(1,'#5a22c8');ctx.fillStyle=tg;ctx.strokeStyle='#d8b8ff';ctx.lineWidth=3;rrect(cx-cw/2+4,y-22,cw-8,100,18);ctx.fill();ctx.stroke();ctx.restore();}
      else if(i<n-1){ctx.fillStyle='rgba(255,255,255,.1)';ctx.fillRect(OX+cw*(i+1)-1,y+16,2,52);}
      const hv=HOME.hb==='nav'+i,lift=hv&&!on?-6:0;ctx.save();ctx.translate(0,lift);
-     if(k==='quest'){drawScroll(cx,y+30,.95);{const nq=quests().filter(q=>!q.done&&q.p>=QPOOL.find(x=>x.id===q.id).n).length+achReady();if(nq){const bx=cx+19,by=y+8;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=4;ctx.fillStyle='#ff3b5c';ctx.beginPath();ctx.arc(bx,by,11,0,7);ctx.fill();ctx.restore();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(bx,by,11,0,7);ctx.stroke();outlined(String(nq),bx,by+5,'14px "Lilita One",Arial','#fff','#7a0a20',2);}}}else if(k==='people'){peopleIcon(cx,y+(on?22:32),on?1.35:1);if(FRS.on)greenDot(cx+(on?33:26),y+(on?-4:12),9);}else sprite(k,cx,y+(on?18:30),on?70:(k==='u_gear'?44:52));outlined(lab.toUpperCase(),cx,y+(on?74:76),(on?'19px':'16px')+' "Lilita One",Arial','#fff','#1a0640',4);ctx.restore();});}
+     if(k==='quest'){drawScroll(cx,y+30,.95);{const nq=quests().filter(q=>!q.done&&q.p>=QPOOL.find(x=>x.id===q.id).n).length+achReady();if(nq){const bx=cx+19,by=y+8;ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=4;ctx.fillStyle='#ff3b5c';ctx.beginPath();ctx.arc(bx,by,11,0,7);ctx.fill();ctx.restore();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(bx,by,11,0,7);ctx.stroke();outlined(String(nq),bx,by+5,'14px "Lilita One",Arial','#fff','#7a0a20',2);}}}else if(k==='people'){peopleIcon(cx,y+(on?22:32),on?1.35:1);const nb=FRS.inbox().length;if(nb){const bx=cx+(on?34:25),by=y+(on?-6:10),r=(on?14:12)*(1+.07*Math.sin(T/220));ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=4;ctx.fillStyle='#ff3b5c';ctx.beginPath();ctx.arc(bx,by,r,0,7);ctx.fill();ctx.restore();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(bx,by,r,0,7);ctx.stroke();outlined(String(nb),bx,by+5,'15px "Lilita One",Arial','#fff','#7a0a20',2);}else if(FRS.on)greenDot(cx+(on?33:26),y+(on?-4:12),9);}else sprite(k,cx,y+(on?18:30),on?70:(k==='u_gear'?44:52));outlined(lab.toUpperCase(),cx,y+(on?74:76),(on?'19px':'16px')+' "Lilita One",Arial','#fff','#1a0640',4);ctx.restore();});}
   // --- matchmaking overlay
   if(FR_ON&&!tabMoving()&&curTab()===TAB_BATTLE)drawMenu();
   if(HOME.mm&&HOME.mm.qr&&HOME.mm.code&&!HOME.mm.found&&!ONL.joined)drawQrRoom(HOME.mm);else if(HOME.mm){const m=HOME.mm,t=T-m.t0;ctx.fillStyle='rgba(20,6,40,.78)';ctx.fillRect(0,-OY,W,H2);
@@ -2722,7 +2725,7 @@ function settleMatch(win){if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;s
 const CPU_REWARD=15;
 function goHome(skipInter){RM.bye();RM.reset();const won=G.over==='r'&&!skipInter;if(!G.over&&REC.cur)REC.end('b','l');HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;G.snap=null;RVW.home(won);battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={EYES,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
