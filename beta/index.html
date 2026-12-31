@@ -441,7 +441,7 @@ function drawBoard(){const th=THEMES[THEME];document.body.style.background=th.da
       const sub={flag:'Tap the piece that will guard it',trap:'Tap the piece that hides the tornado',ready:''}[G.phase];ctx.font='600 20px Fredoka,Arial';ctx.lineWidth=6;ctx.strokeText(sub,0,34);ctx.fillStyle='#fffbe0';ctx.fillText(sub,0,34);ctx.restore();}
     if(G.phase!=='ready'){ctx.save();ctx.globalAlpha=.18+.12*Math.sin(T/250);ctx.fillStyle='#ffe066';ctx.fillRect(BX,BY+4*CH,COLS*CELL,2*CH);ctx.restore();}}
   else if(RPL.on&&RPL.rec.live)ribbon(RPL.done?(RPL.rec.w==='d'?'DRAW':RPL.rec.w==='r'?RPL.rec.nm+' WON':RPL.rec.o+' WON'):(G.turn==='r'?RPL.rec.nm:RPL.rec.o)+"'S TURN",BY-30,RPL.done&&RPL.rec.w==='d'?['#8a8aa8','#55557a']:(RPL.done?RPL.rec.w:G.turn)==='r'?['#ff5a3a','#c21d0e']:['#5c9bff','#1d4fa8']);
-  else if(RPL.on&&RPL.done)ribbon(RPL.rec.x==='l'?'YOU LEFT':RPL.rec.x==='o'?'OPPONENT LEFT':RPL.rec.w==='r'?'YOU WON':RPL.rec.w==='d'?'DRAW':'YOU LOST',BY-30,RPL.rec.w==='r'?['#6ac83a','#2f8a16']:RPL.rec.w==='d'?['#8a8aa8','#55557a']:['#ff5a3a','#c21d0e']);else if(!G.over)ribbon(ONL.on&&G.holdS?'WAITING…':G.turn==='r'?'YOUR TURN':"OPPONENT'S TURN",BY-30,G.turn==='r'?['#ff5a3a','#c21d0e']:['#4a8cff','#1d4fc0']);
+  else if(RPL.on&&RPL.done)ribbon(RPL.rec.x==='l'?'YOU LEFT':RPL.rec.x==='o'?'OPPONENT LEFT':RPL.rec.w==='r'?'YOU WON':RPL.rec.w==='d'?'DRAW':'YOU LOST',BY-30,RPL.rec.w==='r'?['#6ac83a','#2f8a16']:RPL.rec.w==='d'?['#8a8aa8','#55557a']:['#ff5a3a','#c21d0e']);else if(!G.over&&ONL.waitArmy)ribbon('READY!',BY-30,['#6ac83a','#2f8a16']);else if(!G.over)ribbon(ONL.on&&G.holdS?'WAITING…':G.turn==='r'?'YOUR TURN':"OPPONENT'S TURN",BY-30,G.turn==='r'?['#ff5a3a','#c21d0e']:['#4a8cff','#1d4fc0']);
 }
 let trapFx=null;
 function drawTrap(x,y,sc,t){const im=IMG.v_tornado;if(!im)return;const h=74*sc,w=h*im.width/im.height;
@@ -564,19 +564,20 @@ function tieStep(b,r,e,tq){
       else{c.hipX=lerp(c.hipX,0,.08);c.tRot=lerp(c.tRot,0,.08);c.uN=lerp(c.uN,0,.08);c.eN=-.25;c.tN=lerp(c.tN,0,.1);c.kN=lerp(c.kN,.08,.1);c.tF=lerp(c.tF||0,0,.1);c.expr=h<1100?'scared':'calm';}}
     b.choose=h>=900?h-900:null;
     if(b.choose!=null&&G.chooseT==null)G.chooseT=T;
-    if(!TUT.on&&!G.picked&&G.chooseT!=null&&!(ONL.on&&ONL.sentPick)&&T-G.chooseT>CHOOSE_MS)G.pickNow();
+    if(!RPL.on&&!TUT.on&&!G.picked&&G.chooseT!=null&&!(ONL.on&&ONL.sentPick)&&T-G.chooseT>CHOOSE_MS)G.pickNow();
     // against the computer: it chooses after a moment, and once both have chosen the clock ends
-    if(!ONL.on&&!G.picked&&G.chooseT!=null){if(G.cpuPickFor!==G.chooseT){G.cpuPickFor=G.chooseT;G.cpuPickT=G.chooseT+1200+Math.random()*2300;}if(G.pickR&&T>=G.cpuPickT)G.pickNow();}
+    if(!ONL.on&&!RPL.on&&!G.picked&&G.chooseT!=null){if(G.cpuPickFor!==G.chooseT){G.cpuPickFor=G.chooseT;G.cpuPickT=G.chooseT+1200+Math.random()*2300;}if(G.pickR&&T>=G.cpuPickT)G.pickNow();}
     if(G.picked&&G.pickH==null)G.pickH=h;
     if(G.picked&&h>=G.pickH+1600){G.pickH=null;G.resolveTie(b,r,e);}}}
+const WAIT_MS=5000; // "Waiting for opponent" shows only after a real wait
 function waitOverlay(x,y){ctx.save();const im=IMG.B_h_calm;if(im){const ow=OW('B_h_calm'),oh=OH('B_h_calm');ctx.globalAlpha=.35;ctx.translate(x+150,y-10+Math.sin(T/300)*4);ctx.scale(-1,1);pic('B_h_calm',ow/2,oh/2,.42);}ctx.restore();
   ctx.save();ctx.textAlign='center';ctx.font='40px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='rgba(40,70,10,.7)';const t='Waiting for opponent'+'.'.repeat(1+Math.floor(T/350)%3);ctx.strokeText(t,x,y);ctx.fillStyle='#f6ffd0';ctx.fillText(t,x,y);ctx.restore();}
 function drawChoose(){const b=battle;if(!b||b.choose==null||!combo.tie&&combo!==WF)return;const k=b.choose;if(k==null)return;
   const pk0=G.pickH!=null?b.choose-(G.pickH-900):-1,a=Math.min(1,k/250)*(pk0>1150?Math.max(0,1-(pk0-1150)/150):1);if(a<=0)return;
   ctx.save();ctx.globalAlpha=a;ctx.fillStyle='rgba(10,12,25,.55)';ctx.fillRect(0,-OY,W,H2);
   ctx.textAlign='center';ctx.font='42px \"Lilita One\",Arial';ctx.lineJoin='round';ctx.lineWidth=8;ctx.strokeStyle='#2a1500';const tt=RPL.on?'Tie!':'Tie! Choose your weapon';ctx.strokeText(tt,W/2,300);ctx.fillStyle='#ffd25a';ctx.fillText(tt,W/2,300);
-  if(!G.picked){const left=Math.max(0,CHOOSE_MS-(T-(G.chooseT??T))),sec=Math.ceil(left/1000);ctx.font='700 24px Fredoka,Arial';ctx.fillStyle='#fff';ctx.fillText(ONL.sentPick?'Waiting for opponent…':G.pickR?'You can still change it':'Tap your weapon',W/2,360);
-    if(!TUT.on){ctx.save();ctx.translate(W/2,420);ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.stroke();ctx.strokeStyle=sec<=2?'#ff6a4a':'#ffd25a';ctx.beginPath();ctx.arc(0,0,26,-Math.PI/2,-Math.PI/2+Math.PI*2*left/CHOOSE_MS);ctx.stroke();
+  if(!G.picked){const left=Math.max(0,CHOOSE_MS-(T-(G.chooseT??T))),sec=Math.ceil(left/1000);ctx.font='700 24px Fredoka,Arial';ctx.fillStyle='#fff';ctx.fillText(RPL.on?'They are choosing…':ONL.sentPick?'Waiting for opponent…':G.pickR?'You can still change it':'Tap your weapon',W/2,360);
+    if(!TUT.on&&!RPL.on){ctx.save();ctx.translate(W/2,420);ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.stroke();ctx.strokeStyle=sec<=2?'#ff6a4a':'#ffd25a';ctx.beginPath();ctx.arc(0,0,26,-Math.PI/2,-Math.PI/2+Math.PI*2*left/CHOOSE_MS);ctx.stroke();
     ctx.font='26px \"Lilita One\",Arial';ctx.fillStyle='#fff';ctx.fillText(sec,0,9);ctx.restore();}}
   const els=['fire','water','earth'],cur=G.pickR?els.indexOf(G.pickR):-1;
   els.forEach((el,i)=>{const x=W/2+(i-1)*150,y=540,hi=i===cur||(!G.picked&&Math.floor(T/500)%3===i&&0),pulse=!G.picked?1+.05*Math.sin(T/200+i):1;ctx.save();ctx.translate(x,y);ctx.fillStyle=hi?'rgba(255,220,120,.35)':'rgba(255,255,255,.12)';ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();
@@ -1082,6 +1083,7 @@ function tap(x,y){if(RPL.on)return;if(SCENE==='home'){homeTap(x,y);return;}if(G.
     if(G.phase==='ready'&&Math.abs(x-STARTB.x)<STARTB.w/2&&Math.abs(y-STARTB.y)<STARTB.h/2){beginPlay('');if(!ONL.on&&Math.random()<.5)setTimeout(()=>sendEmote('b',Math.random()<.6?'Good luck!':'Hello!'),700);return;}
     if(G.phase==='ready'&&Math.abs(x-REDO.x)<REDO.w/2&&Math.abs(y-REDO.y)<REDO.h/2){G.phase='flag';return;}
     const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CH);setupTap(pieceAt(r,c));return;}
+  if(G.hold&&!G.over&&G.turn==='r')G.holdTap=G.holdT;
   if(G.over||G.busy||G.hold||G.turn!=='r'){if(battle&&battle.choose!=null&&!G.picked&&!ONL.sentPick){['fire','water','earth'].forEach((el,i)=>{const cx=W/2+(i-1)*150;if(Math.hypot(x-cx,y-540)<70&&G.pickR!==el){G.pickR=el;sfx('select');vibe(12);if(ONL.on)ONL.pick(el);}});}return;}
   const c=Math.floor((x-BX)/CELL),r=Math.floor((y-BY)/CH);if(r<0||r>=ROWS||c<0||c>=COLS){G.sel=null;G.moves=[];return;}
   const p=pieceAt(r,c);
@@ -1177,7 +1179,7 @@ function turnTimeout(){if(G.turn!=='r'||(G.hold&&ONL.on))return;const L=turnLeft
 function toastGame(t){G.toast={t,t0:T};}
 function drawGameToast(){const q=G.toast;if(!q)return;const a=T-q.t0;if(a>2200){G.toast=null;return;}ctx.save();ctx.globalAlpha=Math.min(1,a/150,(2200-a)/300);ctx.font='22px "Lilita One",Arial';const w=ctx.measureText(q.t).width+40;
   ctx.fillStyle='rgba(30,16,70,.9)';rrect(W/2-w/2,BY+ROWS*CH/2-24,w,48,24);ctx.fill();ctx.strokeStyle='#f6d47a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(q.t,W/2,BY+ROWS*CH/2+8);ctx.restore();}
-function drawWaitTurn(){if(RPL.on)return;if(ONL.on&&(ONL.waitArmy||G.holdS)){ctx.save();ctx.globalAlpha=.9;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();return;}if(G.turn!=='b'||G.over||G.anim||!battle.idle||G.phase!=='play'||T-(G.turnT||T)<7000)return;ctx.save();ctx.globalAlpha=.85;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();}
+function drawWaitTurn(){if(RPL.on)return;if(!ONL.waitArmy)G.armyT=0;else if(!G.armyT)G.armyT=T;if(ONL.on&&(ONL.waitArmy&&T-G.armyT>WAIT_MS||G.holdS)){ctx.save();ctx.globalAlpha=.9;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();return;}if(G.turn!=='b'||G.over||G.anim||!battle.idle||G.phase!=='play'||T-(G.turnT||T)<7000)return;ctx.save();ctx.globalAlpha=.85;waitOverlay(W/2,BY+ROWS*CH/2+14);ctx.restore();}
 function drawPops(){if(!G.pops)return;G.pops=G.pops.filter(p=>T-p.t<1400);for(const p of G.pops){const u=(T-p.t)/1400,y=(p.team==='b'?M.cb+30*M.k:M.cr+30*M.k)-u*40;ctx.save();ctx.globalAlpha=u<.8?1:(1-u)/.2;ctx.textAlign='center';ctx.font='34px "Lilita One",Arial';ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='#3a0a00';ctx.strokeText('-1',W-140,y);ctx.fillStyle='#ff6a4a';ctx.fillText('-1',W-140,y);ctx.restore();}}
 const PLAYB={x:W/2,y:786,w:240,h:62},ADB={x:W/2,y:712,w:330,h:56};
 function star5(x,y,r,rot){ctx.beginPath();for(let i=0;i<10;i++){const a=rot+i*Math.PI/5-Math.PI/2,rr=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}ctx.closePath();}
@@ -1503,8 +1505,8 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
   ago(s){return s<3600?`${Math.max(1,Math.round(s/60))} min ago`:s<172800?(s<86400?`${Math.round(s/3600)} hour${Math.round(s/3600)===1?'':'s'} ago`:'Yesterday'):s<5184e3?`${Math.floor(s/86400)} days ago`:'Long ago';},
   // "I am here" and "is anyone inviting me": every 15 s on the home screen, 45 s in a match, 4 s while my own invite is waiting
   tick(){if(!FR_ON||document.hidden||!LOAD.started||!this.live()||NET.bad)return;const n=Date.now(),wait=HOME.mm&&HOME.mm.inv;
-    if(SCENE==='home'&&TABS[curTab()]==='friends'&&n-this.at>15000){this.load();}
-    if(n-this.pingAt<(wait?4000:SCENE==='home'?15000:45000))return;this.pingAt=n;this.ping();},
+    if(SCENE==='home'&&TABS[curTab()]==='friends'&&n-this.at>8000){this.load();}
+    if(n-this.pingAt<(wait||SCENE==='home'&&TABS[curTab()]==='friends'?4000:SCENE==='home'?10000:45000))return;this.pingAt=n;this.ping();},
   async ping(){let r;try{r=await ONL.rpc('friend_ping',{});}catch(e){return;}this.on=r.on|0;const m=HOME.mm;
     if(r.no&&m&&m.inv&&!m.found&&!ONL.joined){HOME.mm=null;ONL.cancel();toast(`${m.inv} can't play right now`);}
     this.asks='ask'in r;this.watch=!!r.watch;this.cast=!!r.cast;this.any=!!r.any;const i=r.inv&&!this.no[r.inv.m]?r.inv:null,q=r.ask&&!this.no['a'+r.ask.u]?r.ask:null;if(i&&(!this.inv||this.inv.m!==i.m)||q&&(!this.want||this.want.u!==q.u))sfx('swoosh');this.inv=i;this.want=q;},
@@ -1602,12 +1604,12 @@ const REC={cur:null,ev:null,busy:0,
   on(){return RPL_ON&&!TUT.on&&!RPL.on;},
   // the board before the first move. '?' = an enemy whose element this phone does not know
   begin(){if(this.cur||!this.on())return;this.cur={v:1,at:Date.now(),o:G.oppName||'Computer',os:G.oppSkin||'wiz',ot:G.oppTr??null,ms:SAVE.skin||'wiz',th:THEME,on:STAKE&&STAKE.online?STAKE.friendly?2:1:0,...(ONL.on?{m:ONL.m,tm:ONL.team,...(ONL.oppId?{ou:ONL.oppId}:{}),...(ONL.opp?{ow:ONL.opp.w,lv:ONL.opp.lv,ot:ONL.opp.tr}:{})}:G.bot&&STAKE&&STAKE.online?{ow:G.bot.w,lv:BOTS.lv(G.bot)}:{}),p:pieces.map(p=>[this.id(p),p.r,p.c,ICH[p.item]||'?']),e:[]};},
-  move(p,r,c,tgt,zap){if(!this.on())return;this.begin();this.ev={i:this.id(p),r,c};if(zap)this.ev.z=1;if(tgt)this.ev.d=this.id(tgt);},
-  clash(att,def){if(this.on()&&this.ev){this.ev.a=ICH[att.item]||'?';this.ev.b=ICH[def.item]||'?';}},
+  move(p,r,c,tgt,zap){if(!this.on())return;this.begin();this.ev={i:this.id(p),r,c};if(zap)this.ev.z=1;if(tgt)this.ev.d=this.id(tgt);else castNow();},
+  clash(att,def){if(this.on()&&this.ev){this.ev.a=ICH[att.item]||'?';this.ev.b=ICH[def.item]||'?';castNow();}},
   // emotes: [how many moves were already done, who, what]
   emo(t,e){if(!this.on()||!G.started||G.phase!=='play'||G.over)return;this.begin();const c=this.cur;c.em=c.em||[];if(c.em.length<60)c.em.push([c.e.length,t,e]);},
   tie(pr,pb,coin,ri,bi){if(this.on()&&this.ev)(this.ev.t=this.ev.t||[]).push([ICH[pr],ICH[pb],coin||0,ICH[ri],ICH[bi]]);},
-  commit(){if(this.on()&&this.cur&&this.ev){this.cur.e.push(this.ev);this.keep();}this.ev=null;},
+  commit(){if(this.on()&&this.cur&&this.ev){this.cur.e.push(this.ev);this.keep();}this.ev=null;castNow();},
   // the match so far is kept after every move, so it is not lost when the game is closed in the middle
   keep(){try{localStorage.setItem(this.key+'_live',JSON.stringify(this.cur));}catch(e){}},
   drop(){this.ev=null;},
@@ -1663,10 +1665,10 @@ const RPL={on:0,rec:null,n:0,play:1,sp:1,wait:0,cur:null,ti:0,after:null,done:0,
     let w=p;if(d.item!=='flag'){let coin=0;for(const t of e.t||[]){const red=p.team==='r'?p:d,blue=red===p?d:p;red.item=ICN[t[3]];blue.item=ICN[t[4]];coin=t[2];}w=coin?(p.team===coin?p:d):BEATS[p.item]===d.item?p:d;}
     const l=w===p?d:p;w.r=d.r;w.c=d.c;w.rev=true;kill(l);},
   finish(quick){this.done=1;const w=this.rec.w;if(!quick){sfx(w==='r'?'victory':w==='d'?'tie':'defeat');this.wait=T;}banner=quick||this.rec.x?null:{t:w==='d'?'Draw!':this.rec.live?(w==='r'?this.rec.nm:this.rec.o)+' won!':w==='r'?'You won!':'You lost',t0:T};pieces.forEach(p=>{if(p.item)p.rev=true;if(!quick)p.react={t0:T+Math.random()*400,k:p.team===w?'cheer':'flinch'};});G.busy=true;},
-  landed(){this.n++;if(this.rec.k&&this.rec.k===this.n&&this.n<this.rec.e.length)toastGame('You left the match here');this.cur=null;this.after=null;this.wait=T+380;G.busy=true;if(this.n>=this.rec.e.length&&!(this.rec.live&&!this.rec.over))this.finish();else G.turn=this.team(this.n);},
+  landed(){this.n++;if(this.rec.k&&this.rec.k===this.n&&this.n<this.rec.e.length)toastGame('You left the match here');this.cur=null;this.after=null;this.wait=T+(this.rec.live?60:380);G.busy=true;if(this.n>=this.rec.e.length&&!(this.rec.live&&!this.rec.over))this.finish();else G.turn=this.team(this.n);},
   // the emotes sent at this point of the match, one after the other
   emotes(){const L=this.rec.em;if(!L||T<this.emT)return;const x=L[this.emI];if(!x||x[0]>this.n)return;this.emI++;if(x[0]<this.n)return;this.emT=T+900;emoSound(x[2]);(G.emb=G.emb||{})[x[1]]={e:x[2],t0:T};},
-  tick(){if(!this.on)return;const R=this.rec,e=this.cur;speed=this.play&&!this.drag?this.sp:0;if(R.live){speed=R.e.length-this.n>2?2:1;if(!this.done&&!e&&R.over&&this.n>=R.e.length&&T>this.wait)this.finish();}if(!speed)return;this.emotes();
+  tick(){if(!this.on)return;const R=this.rec,e=this.cur;speed=this.play&&!this.drag?this.sp:0;if(R.live){const late=R.e.length-this.n;speed=late>2?2.6:late>1?1.7:1;if(late>5&&!e){this.seek(R.e.length-2);return;}if(!this.done&&!e&&R.over&&this.n>=R.e.length&&T>this.wait)this.finish();}if(R.live&&R.over&&e&&battle.choose!=null&&!G.picked&&this.ti>=(e.t||[]).length){R.e.length=this.n;this.seek(this.n);return;}if(!speed)return;this.emotes();
     if(e&&e.t&&battle.choose!=null&&!G.picked&&this.ti<e.t.length){const t=e.t[this.ti++];G.pickR=ICN[t[0]];G.pickB=ICN[t[1]];this.after=[ICN[t[3]],ICN[t[4]]];G.forceCoin=t[2]||null;G.picked=true;G.waitT=T;return;}
     if(this.done||e||T<this.wait||!ONL.idle())return;const x=R.e[this.n];if(!x)return;
     if(x.s){this.seek(this.n+1);return;}
@@ -1711,38 +1713,56 @@ const RPL={on:0,rec:null,n:0,play:1,sp:1,wait:0,cur:null,ti:0,after:null,done:0,
 };
 for(const t of['pointerdown','pointermove','pointerup','pointercancel'])addEventListener(t,ev=>RPL.ptr(ev),true);
 // LIVE = watching a friend's online battle, a move or two behind. The server sends only what both players see; soldiers that were not shown stay hidden
+// WIRE = a tiny "something happened" signal between the players and whoever watches them. It carries nothing about the battle:
+// the viewer then asks the server, which decides what he may see
+const WIRE={ch:null,id:null,at:0,
+  join(id,see){if(this.id===id||!AUTH.sb||!id)return;this.leave();this.id=id;try{const ch=this.ch=AUTH.sb.channel('w:'+id);ch.on('broadcast',{event:'mv'},()=>{this.at=Date.now();if(see)LIVE.now();}).on('broadcast',{event:'hi'},()=>{if(!see)EYES.ask();}).subscribe(s=>{if(s==='SUBSCRIBED'&&see)this.say('hi');});}catch(e){}},
+  leave(){if(this.ch)try{AUTH.sb.removeChannel(this.ch);}catch(e){}this.ch=null;this.id=null;this.at=0;},
+  say(ev){try{const p=this.ch&&this.ch.send({type:'broadcast',event:ev,payload:{}});if(p&&p.catch)p.catch(()=>{});}catch(e){}}};
 const LIVE={k:0,n:0,bad:0,ev:[],
   async open(f){if(this.busy||RPL.on||HOME.mm||ONL.on)return;this.busy=1;let r=null;try{r=await ONL.rpc('watch_friend',{who:f.u,mid:null,after:0});}catch(e){}this.busy=0;if(SCENE!=='home'||HOME.mm||ONL.on||RPL.on)return;
     if(!r||r.err){toast(r?'The battle is over':'Could not connect, try again');if(r)FRS.load();return;}
     const p=[];for(let i=0;i<14;i++)p.push([2*i,4+(i/7|0),i%7,'?'],[2*i+1,1-(i/7|0),i%7,'?']);if(r.cpu&&Array.isArray(r.p)&&r.p.length===28)p.splice(0,28,...r.p.map(a=>[+a[0],+a[1],+a[2],'?']));this.ev=[];this.u=f.u;this.bad=0;
-    const c=this.c={v:1,live:1,nm:r.a.n,nt:r.a.t,ms:r.a.skin,o:r.b.n,ot:r.b.t,os:r.b.skin==='sorc'?'sorc':'wiz',th:r.arena,on:1,m:r.m,tm:r.team,p,e:[]};this.got(r);const n=c.e.length;RPL.open(c);if(n)RPL.seek(n);const k=++this.k;this.loop(k);},
-  got(r){const c=this.c;this.ev.push(...r.ev);const L=[...this.ev];if(r.cpu){c.e=L;c.eyes=r.eyes|0;c.turn=null;if(r.status==='over'){c.over=1;c.w=r.winner||'d';}if(RPL.on&&RPL.rec===c&&!RPL.cur)G.turn=RPL.team(RPL.n);return;}
-    // a tie that is still being decided waits until both chose
-    let i=L.length;while(i&&L[i-1].kind==='tie')i--;if(i<L.length&&r.status!=='over')L.length=i;c.e=REC.from(c,L);c.eyes=r.eyes|0;c.turn=r.turn?(r.turn===c.tm?'r':'b'):null;if(r.status==='over'){c.over=1;c.w=r.winner==='d'?'d':r.winner===c.tm?'r':'b';}
+    const c=this.c={v:1,live:1,nm:r.a.n,nt:r.a.t,ms:r.a.skin,o:r.b.n,ot:r.b.t,os:r.b.skin==='sorc'?'sorc':'wiz',th:r.arena,on:1,m:r.m,tm:r.team,p,e:[]};this.got(r);const n=c.e.length-(this.open_tie(c.e[c.e.length-1])?1:0);RPL.open(c);if(n)RPL.seek(n);const k=++this.k;WIRE.join(r.m,1);this.loop(k);},
+  // the battle on the screen now goes on with what has just arrived
+  same(){if(RPL.on&&RPL.rec===this.c&&RPL.cur&&this.c.e[RPL.n])RPL.cur=this.c.e[RPL.n];},
+  open_tie(e){if(!e||e.d==null)return false;const t=e.t&&e.t[e.t.length-1];return t?!t[2]&&t[3]===t[4]:e.a===e.b;},
+  now(){this.again=1;if(this.wake)this.wake();},
+  got(r){const c=this.c;{const l=this.last();this.ev.push(...r.ev.filter(e=>+e.n>l));}const L=[...this.ev];c.ea=r.eyes_a;c.eb=r.eyes_b;if(r.cpu){c.e=[];for(const x of L){if(x.q){const e=c.e[c.e.length-1];if(e)(e.t=e.t||[]).push(x.q);}else c.e.push({...x,t:undefined});}this.same();c.eyes=r.eyes|0;c.turn=null;if(r.status==='over'){c.over=1;c.w=r.winner||'d';}if(RPL.on&&RPL.rec===c&&!RPL.cur)G.turn=RPL.team(RPL.n);return;}
+    // a tie that is still being decided is shown at once, and waits there until both chose
+    c.e=REC.from(c,L);this.same();c.eyes=r.eyes|0;c.turn=r.turn?(r.turn===c.tm?'r':'b'):null;if(r.status==='over'){c.over=1;c.w=r.winner==='d'?'d':r.winner===c.tm?'r':'b';}
     if(RPL.on&&RPL.rec===c&&!RPL.cur)G.turn=RPL.team(RPL.n);},
   last(){const e=this.ev[this.ev.length-1];return e?+e.n:0;},
-  async loop(k){while(k===this.k&&RPL.on&&!this.c.over){await new Promise(f=>setTimeout(f,1800));if(k!==this.k||document.hidden)continue;let r=null;try{r=await ONL.rpc('watch_friend',{who:this.u,mid:this.c.m,after:this.last()});}catch(e){}if(k!==this.k)return;
+  async loop(k){while(k===this.k&&RPL.on&&!this.c.over){if(!this.again)await new Promise(f=>{const t=setTimeout(f,WIRE.at&&Date.now()-WIRE.at<60000?3000:1200);this.wake=()=>{clearTimeout(t);f();};});this.wake=null;this.again=0;if(k!==this.k||document.hidden){await new Promise(f=>setTimeout(f,300));continue;}let r=null;try{r=await ONL.rpc('watch_friend',{who:this.u,mid:this.c.m,after:this.last()});}catch(e){}if(k!==this.k)return;
       if(!r||r.err){if(++this.bad>5||r){RPL.close();toast(r?'The battle is over':'Connection lost');return;}continue;}this.bad=0;this.got(r);}},
-  stop(){this.k++;},
+  stop(){this.k++;this.wake&&this.wake();WIRE.say('hi');WIRE.leave();},
   box(){const b=RPL.box();return{x:W/2,y:b.y+b.h/2+8,w:230,h:62};},
   draw(){const b=this.box();chunky(b,RPL.done?'CLOSE':'STOP WATCHING',null,RPL.done?FG.green:FG.red,.9);if(!RPL.done){const y=b.y-54,a=.55+.45*Math.sin(T/260);ctx.save();ctx.fillStyle='rgba(20,8,50,.72)';rrect(W/2-52,y-17,104,34,17);ctx.fill();ctx.globalAlpha=a;ctx.fillStyle='#ff3a3a';ctx.beginPath();ctx.arc(W/2-29,y,8,0,7);ctx.fill();ctx.globalAlpha=1;outlined('LIVE',W/2+11,y+8,LF(22),'#fff','#1a0640',4);ctx.restore();}},
 };
 // CAST = a battle against a computer player runs only on this phone. While a friend is online its moves are sent, so he can watch
-const CAST={g:null,sent:0,t0:0,c:null,busy:0,at:0,
+const CAST={g:null,sent:0,t0:0,c:null,busy:0,at:0,out:[],k:0,pt:-1,
+  // what the viewer gets, in order: a move or a battle as soon as it starts. A tie goes out at once, and every new pick follows as {q:[…]}
+  list(over){const c=this.c;if(!c)return;const v=!over&&REC.cur===c?REC.ev:null;for(;;){const end=this.k<c.e.length,e=end?c.e[this.k]:v;if(!e)return;const fight=e.d!=null;if(fight&&!(e.a&&e.b))return;
+      if(this.pt<0){const{t,...x}=e;this.out.push(x);this.pt=0;}for(const t of (e.t||[]).slice(this.pt)){this.out.push({q:t});this.pt++;}if(!end)return;this.k++;this.pt=-1;}},
   async tick(){if(this.busy||!FRS.cast)return;const live=SCENE==='game'&&G.started&&!RPL.on&&!ONL.on&&!TUT.on,over=!live||!!G.over||G.t0!==this.t0;
-    if(!this.g){if(!live||G.over||!FRS.on||!FRS.live())return;this.g=crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));this.t0=G.t0;this.sent=0;this.at=0;this.bad=0;this.c=REC.cur;
+    if(!this.g){if(!live||G.over||!FRS.on||!FRS.live())return;this.g=crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));this.t0=G.t0;this.sent=0;this.at=0;this.bad=0;this.c=REC.cur;this.out=[];this.k=0;this.pt=-1;
       this.i={arena_name:THEME,foe:{n:G.oppName||'Computer',t:G.oppTr??null,skin:G.oppSkin},pos:(REC.cur?REC.cur.p:pieces.map(p=>[REC.id(p),p.r,p.c])).map(p=>[p[0],p[1],p[2]])};}
     else if(!over&&REC.cur)this.c=REC.cur;
-    const E=this.c?this.c.e:[],fin=this.t0&&over?(this.c&&this.c.w)||'b':null;if(!fin&&E.length<=this.sent&&Date.now()-this.at<30000)return;
+    this.list(over);const E=this.out,fin=this.t0&&over?(this.c&&this.c.w)||'b':null;if(!fin&&E.length<=this.sent&&Date.now()-this.at<30000)return;
     this.busy=1;const g=this.g,evs=E.slice(this.sent,this.sent+60).map((e,k)=>({...e,n:this.sent+k+1})),all=this.sent+evs.length>=E.length;
-    try{const n=await ONL.rpc('live_put',{mid:g,...this.i,from_n:this.sent,evs,fin:all?fin:null});this.at=Date.now();this.bad=0;const ok=n===this.sent+evs.length;this.sent=n|0;if(fin&&all&&ok)this.g=null;}catch(e){this.at=Date.now()-25000;if(++this.bad>4)this.g=null;}this.busy=0;}};
-setInterval(()=>CAST.tick(),1500);
+    try{const n=await ONL.rpc('live_put',{mid:g,...this.i,from_n:this.sent,evs,fin:all?fin:null});this.at=Date.now();this.bad=0;const ok=n===this.sent+evs.length;this.sent=n|0;if(EYES.n&&(evs.length||fin))WIRE.say('mv');if(fin&&all&&ok)this.g=null;}catch(e){this.at=Date.now()-25000;if(++this.bad>4)this.g=null;}this.busy=0;}};
+setInterval(()=>CAST.tick(),1500);function castNow(){if(CAST.g)setTimeout(()=>CAST.tick(),0);}
 // EYES = how many friends are watching right now: both players and the viewers see it in the top corner. Nobody = nothing there
-const EYES={n:0,m:null,async ask(){const m=!G.over&&FRS.watch?ONL.on?ONL.m:CAST.g:null;if(!m){this.n=0;this.m=null;return;}if(document.hidden)return;try{const n=await ONL.rpc('match_eyes_now',{m});if(ONL.m===m||CAST.g===m){this.m=m;this.n=n|0;}}catch(e){}},
-  now(){return RPL.on?(RPL.rec.live&&!RPL.done?RPL.rec.eyes|0:0):this.m&&this.m===(ONL.on?ONL.m:CAST.g)?this.n:0;},
-  draw(){const n=this.now();if(!n||G.phase!=='play')return;const t=String(n);ctx.save();ctx.font=LF(21);const w=ctx.measureText(t).width+58,x=W-OX-8-w,y=Math.max(M.cb-8,8-OY+IT+17);ctx.fillStyle='rgba(24,10,60,.88)';ctx.strokeStyle='#ffe9a8';ctx.lineWidth=2.5;rrect(x,y-17,w,34,17);ctx.fill();ctx.stroke();
-    ctx.translate(x+25,y);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-13,0);ctx.quadraticCurveTo(0,-15,13,0);ctx.quadraticCurveTo(0,15,-13,0);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,5.4,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(1.6,-1.8,1.7,0,7);ctx.fill();outlined(t,18,8,LF(21),'#ffe066','#1a0640',4,'left');ctx.restore();}};
-setInterval(()=>EYES.ask(),7000);
+const EYES={n:0,foe:0,m:null,
+  async ask(){const m=!G.over&&FRS.watch?ONL.on?ONL.m:CAST.g:null;if(!m){this.n=0;this.m=null;if(WIRE.id&&!RPL.on)WIRE.leave();return;}if(document.hidden)return;if(ONL.on&&FRS.on||this.n)WIRE.join(m);
+    try{const r=await ONL.rpc(FRS.any?'match_eyes_sides':'match_eyes_now',{m});if(ONL.m===m||CAST.g===m){this.m=m;const o=r&&typeof r==='object';this.foe=o?r.foe|0:0;this.n=o?(r.me|0)+this.foe:r|0;if(this.n)WIRE.join(m);}}catch(e){}},
+  // [how many watch from my side, how many from my opponent's side]
+  now(){if(RPL.on){const c=RPL.rec;return c.live&&!RPL.done?c.ea!=null?[c.ea|0,c.eb|0]:[c.eyes|0,0]:[0,0];}return this.n&&this.m===(ONL.on?ONL.m:CAST.g)?[this.n-this.foe,this.foe]:[0,0];},
+  draw(){if(G.phase!=='play')return;const up=M.cb-27>=2-OY+IT+17,k=up?1:.78,y=up?M.cb-27:M.cb+60*M.k+20,N=this.now();let x=W-OX-(up?14:36); // above the opponent's name bar; on a short screen just under it, never on it
+    
+    for(const[n,c1,c2]of[[N[1],'#3a8cff','#0f3f9a'],[N[0],'#ff3b4a','#8a0f1c']]){if(!n)continue;const t=String(n);ctx.save();ctx.font=LF(21);const w=ctx.measureText(t).width+58;x-=w*k;ctx.translate(x,y);ctx.scale(k,k);ctx.fillStyle='rgba(24,10,60,.88)';ctx.strokeStyle=c1;ctx.lineWidth=2.5;rrect(0,-17,w,34,17);ctx.fill();ctx.stroke();
+      ctx.translate(25,0);ctx.fillStyle=c1;ctx.beginPath();ctx.moveTo(-14,0);ctx.quadraticCurveTo(0,-16,14,0);ctx.quadraticCurveTo(0,16,-14,0);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,5.8,0,7);ctx.fill();ctx.fillStyle=c2;ctx.beginPath();ctx.arc(0,0,3.6,0,7);ctx.fill();outlined(t,19,8,LF(21),'#fff','#1a0640',4,'left');ctx.restore();x-=6;}}};
+setInterval(()=>EYES.ask(),5000);
 const LOG_R=112;
 function drawLog(P,w){const per=Math.max(3,Math.min(7,Math.floor((H2-350)/LOG_R))),h=per*LOG_R+188,y=panelFrame('BATTLE LOG',w,h),cw=w-40,L=P.list||(P.list=REC.list(),setTimeout(()=>{REC.fill();REC.opps();},0),P.list);P.acts=[];ctx.save();ctx.translate(W/2,y);
   if(!L.length){drawScroll(0,-110,2.6);outlined('No battles yet',0,10,LF(30),'#fff','#1a0640',6);['Finish a match and it will wait for you','here. You can watch it again.'].forEach((l,i)=>outlined(l,0,52+i*28,LF(19),'#d8c8ff','#1a0640',4));}
@@ -2238,7 +2258,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     // never replay an older update: live updates can arrive after a newer answer from the server
     const n=ev&&ev.n!=null?+ev.n:null,old=n!=null?n<=(this.evN||0):this.seen.has(ek);
     if(ev&&!old&&(R.status==='play'||R.status==='tie'||R.status==='over')){this.evKey=ek;if(n!=null)this.evN=n;this.seen.add(ek);if(!this.echo(ev))this.q.push({ev,status:R.status,turn:R.turn});}
-    if(R.status==='over')this.q.push({over:R.winner});},
+    if(EYES.n&&(ev&&!old||R.status==='over'))WIRE.say('mv');if(R.status==='over')this.q.push({over:R.winner});},
   // build the local board so each piece knows its server id
   begin(){this.on=true;this.pf=null;this.log('device',{ua:navigator.userAgent.slice(0,200),scr:innerWidth+'x'+innerHeight,ratio:window.devicePixelRatio,canvas:cv.width+'x'+cv.height,plat:PLAT});for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
     pieces.forEach(p=>{if(p.team==='b')p.item=null;});},
@@ -2290,7 +2310,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
     pieces=pieces.filter(p=>!p.dead);this.q=this.q.filter(x=>x.over!==undefined);G.sel=null;G.moves=[];G.busy=false;REC.snap();},
   inSync(R){if(!R||!R.board)return true;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(sp.dead){if(p)return false;continue;}if(!p)return false;const l=this.L(sp.r,sp.c);if(p.r!==l.r||p.c!==l.c)return false;}return true;},
   tick(){if(!this.on||G.phase!=='play')return;
-    G.hold=this.holding();if(!G.hold)G.holdT=0;else if(!G.holdT)G.holdT=T;G.holdS=G.hold&&T-G.holdT>350; // a short gap is not shown
+    G.hold=this.holding();if(!G.hold)G.holdT=0;else if(!G.holdT)G.holdT=T;G.holdS=G.hold&&T-G.holdT>(G.holdTap===G.holdT?0:WAIT_MS); // a short gap is not shown, unless he tries to move
     // a tie is being decided: the server's answer gives both picks
     if(this.inTie&&battle.choose!=null&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
         if(ev.kind==='tie'){G.pickR=G.pickB=ev.item;}else{const mine=a&&a.team==='r'?ev.att_item:ev.def_item,theirs=a&&a.team==='r'?ev.def_item:ev.att_item;G.pickR=mine;G.pickB=theirs;
@@ -2767,7 +2787,7 @@ function settleMatch(win){if(win&&myAlive()>=12)achBump('clean12');if(STAKE&&STA
 const CPU_REWARD=15;
 function goHome(skipInter){RM.bye();RM.reset();const won=G.over==='r'&&!skipInter;if(!G.over&&REC.cur)REC.end('b','l');if(USE.cur()){USE.note();USE.left(0);}HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;G.snap=null;RVW.home(won);battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={USE,EYES,CAST,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,goHome2:()=>goHome(true),get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={USE,WIRE,EYES,CAST,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,goHome2:()=>goHome(true),get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
