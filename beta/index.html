@@ -108,8 +108,8 @@ function drawLoad(a){const t=T;ctx.save();ctx.globalAlpha=a;
   for(let i=0;i<4;i++){const sp=.012+i*.004,w=180+i*40,x=OX+((t*sp+i*260)%(VW+w*2))-w,y=-OY+H2*(.2+.17*i);ctx.globalAlpha=a*.55;sprite(i%2?'u_cloud_back':'u_cloud_front',x,y,w);}ctx.globalAlpha=a;
   // logo
   {const y=Math.max(120,-OY+H2*.17),bob=Math.sin(t/700)*6,ab=LOAD.arr?Math.min(1,(t-LOAD.arr)/450):0,k=1+.015*Math.sin(t/350)+(ab>0&&ab<1?Math.sin(ab*Math.PI)*.18*(1-ab*.4):0);ctx.save();ctx.translate(W/2,y+bob);ctx.scale(k,k);sprite('u_logo',0,0,Math.min(560,VW-60));ctx.restore();}
-  // ---- loading: flying towards the player's arena
-  {const cy=-OY+H2*.56,p=Math.max(0,Math.min(1,LOAD.shown)),A=ARENAS[SAVE.arena]||ARENAS[0];
+  // ---- loading: flying towards the last arena, the same one every time
+  {const cy=-OY+H2*.56,p=Math.max(0,Math.min(1,LOAD.shown)),A=ARENAS[ARENAS.length-1];
    const s=lerp(.3,1,ease.out(p)),iw=Math.min(480,VW*.72)*s,sway=Math.sin(t/1100)*.03,iy=cy-30-(1-s)*90+Math.sin(t/900)*7;
    // sun rays behind the island, stronger as we get close
    ctx.save();ctx.translate(W/2,iy-20);ctx.rotate(t/9000);ctx.globalAlpha=.10+.2*p;for(let i=0;i<12;i++){ctx.rotate(Math.PI/6);const g=ctx.createLinearGradient(0,0,0,-520);g.addColorStop(0,'rgba(255,236,170,.9)');g.addColorStop(1,'rgba(255,236,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-26,0);ctx.lineTo(26,0);ctx.lineTo(70,-520);ctx.lineTo(-70,-520);ctx.closePath();ctx.fill();}ctx.restore();
@@ -1495,7 +1495,7 @@ const HB={play:{x:W/2,y:0,w:300,h:92},cpu:{x:W/2-66,y:0,w:172,h:50},friend:{x:W/
 const BUY=false; // real-money purchases: the shop shows COMING SOON until Google Play billing is in (set true then)
 // ---------- friends (hidden until TE.friends is on: the server part is supabase/migrate_018.sql) ----------
 const FR_ON=PLAT!=='poki'&&!!TE.friends,FG={green:['#8ce05a','#3aa01e','#1c5a0a','#123a06'],blue:['#6ac0ff','#2a7ae8','#103f9a','#0a2a6a'],red:['#ff9a9a','#e04a4a','#9a1a1a','#5a0000']},LF=n=>n+'px "Lilita One",Arial';
-const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent:{},asks:0,watch:0,cast:0,inv:null,want:null,lk:null,ans:null,
+const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent:{},asks:0,watch:0,cast:0,any:0,inv:null,want:null,lk:null,ans:null,
   live(){return FR_ON&&ONL.avail()&&!!AUTH.user&&!!AUTH.sb;},
   async load(){if(this.busy)return;this.busy=1;try{if(!AUTH.user)await ONL.auth();const r=await ONL.rpc('my_friends',{});this.code=r.code;this.list=r.list||[];this.on=this.list.filter(f=>f.s!=='off').length;this.err=0;}catch(e){this.err=1;}this.busy=0;this.at=Date.now();},
   codeTxt(){return this.code?this.code.slice(0,4)+' '+this.code.slice(4):'····';},
@@ -1507,7 +1507,7 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
     if(n-this.pingAt<(wait?4000:SCENE==='home'?15000:45000))return;this.pingAt=n;this.ping();},
   async ping(){let r;try{r=await ONL.rpc('friend_ping',{});}catch(e){return;}this.on=r.on|0;const m=HOME.mm;
     if(r.no&&m&&m.inv&&!m.found&&!ONL.joined){HOME.mm=null;ONL.cancel();toast(`${m.inv} can't play right now`);}
-    this.asks='ask'in r;this.watch=!!r.watch;this.cast=!!r.cast;const i=r.inv&&!this.no[r.inv.m]?r.inv:null,q=r.ask&&!this.no['a'+r.ask.u]?r.ask:null;if(i&&(!this.inv||this.inv.m!==i.m)||q&&(!this.want||this.want.u!==q.u))sfx('swoosh');this.inv=i;this.want=q;},
+    this.asks='ask'in r;this.watch=!!r.watch;this.cast=!!r.cast;this.any=!!r.any;const i=r.inv&&!this.no[r.inv.m]?r.inv:null,q=r.ask&&!this.no['a'+r.ask.u]?r.ask:null;if(i&&(!this.inv||this.inv.m!==i.m)||q&&(!this.want||this.want.u!==q.u))sfx('swoosh');this.inv=i;this.want=q;},
   // invites, friend requests and friend links wait in the FRIENDS tab, with a number on the tab. Nothing opens over the screen
   inbox(){const L=[];if(!FR_ON)return L;if(this.inv)L.push({k:'inv',n:this.inv.n,b:'invites you to play',skin:this.inv.skin,go:'PLAY'});if(this.want)L.push({k:'ask',n:this.want.n,b:'wants to be your friend',skin:this.want.skin,go:'ACCEPT'});
     if(this.lk&&this.lk!==this.code)L.push({k:'lk',n:'Friend link',b:'From number '+this.lk.slice(0,4)+' '+this.lk.slice(4),go:'ADD'});return L;},
@@ -1636,8 +1636,10 @@ const REC={cur:null,ev:null,busy:0,
   // who the opponents were: numbers as they are now. Matches recorded before this was added get the player's id from the server
   who:{},async opps(){if(!ONL.avail()||this.asking||Date.now()-(this.askAt||0)<20000)return;this.asking=1;this.askAt=Date.now();try{await AUTH.lib();await AUTH.guest();const sb=AUTH.sb,me=AUTH.user&&AUTH.user.id,old=this.list().filter(c=>c.m&&!c.ou).map(c=>c.m);
       if(old.length&&me){const{data}=await sb.from('matches').select('id,red,blue').in('id',old),M={};for(const x of data||[])M[x.id]=x.red===me?x.blue:x.red;if(data)this.store(this.list().map(c=>c.m&&!c.ou&&M[c.m]?{...c,ou:M[c.m]}:c));}
-      const ids=[...new Set(this.list().map(c=>c.ou).filter(Boolean))];if(ids.length){const{data}=await sb.from('profiles').select('user_id,name,trophies,wins,lvl,skin'+(FRS.watch?',noask':'')).in('user_id',ids);for(const x of data||[])this.who[x.user_id]={n:x.name,t:x.trophies|0,w:x.wins|0,lv:x.lvl||1,no:!!x.noask,skin:x.skin==='sorc'?'sorc':'wiz'};}
+      const ids=[...new Set(this.list().map(c=>c.ou).filter(Boolean))];if(ids.length){const{data}=await sb.from('profiles').select('user_id,name,trophies,wins,lvl,skin'+(FRS.any?',noask':'')).in('user_id',ids);for(const x of data||[])this.who[x.user_id]={n:x.name,t:x.trophies|0,w:x.wins|0,lv:x.lvl||1,no:!!x.noask,skin:x.skin==='sorc'?'sorc':'wiz'};}
       const P=HOME.panel;if(P&&P.type==='log')P.list=null;}catch(e){}this.asking=0;},
+  // one player from the ranks: his numbers now, and whether he takes friend requests
+  async look(u){if(!u||!FRS.any||this.who[u]&&Date.now()-this.who[u].at<60000||!AUTH.sb)return;try{const{data}=await AUTH.sb.from('profiles').select('user_id,name,trophies,wins,games,lvl,skin,noask').eq('user_id',u).maybeSingle();if(data)this.who[u]={at:Date.now(),n:data.name,t:data.trophies|0,w:data.wins|0,g:data.games|0,lv:data.lvl||1,no:!!data.noask,skin:data.skin==='sorc'?'sorc':'wiz'};}catch(e){}},
   opp(c){const q=c.ou&&this.who[c.ou];return{u:c.ou||null,n:q?q.n:c.o,t:q?q.t:c.ot,w:q?q.w:c.ow,lv:q?q.lv:c.lv,no:q?q.no:!c.m,skin:q?q.skin:c.os};},
   wins(x){let a=ICN[x.a],b=ICN[x.b];const red=x.i%2===0;for(const t of x.t||[]){if(t[2])return(t[2]==='r')===red;a=ICN[red?t[3]:t[4]];b=ICN[red?t[4]:t[3]];}return BEATS[a]===b;},
 };
@@ -1756,13 +1758,16 @@ function drawLog(P,w){const per=Math.max(3,Math.min(7,Math.floor((H2-350)/LOG_R)
     else outlined('The last 20 battles are kept for 30 days on this phone',0,h/2-26,LF(15),'#c8b4ee','#1a0640',3);}
   ctx.restore();}
 // the opponent of a past battle: numbers, a friend request, report or block
-function drawOpp(P,w){const m=P.m,o=REC.opp(m),h=632,y=panelFrame('OPPONENT',w,h),cw=w-60;P.acts=[];ctx.save();ctx.translate(W/2,y);const btn=(id,by,bh,lb,c,f)=>{chunky({x:0,y:by,w:cw,h:bh},lb,null,c);btnBox(id,W/2,y+by,cw,bh);P.acts.push({id,f});};
+function drawOpp(P,w){const m=P.m,o=P.p?{...P.p,...(REC.who[P.p.u]||{}),u:P.p.u}:REC.opp(m),me=o.u?REC.list().filter(c=>c.ou===o.u&&!c.pend):[],h=m?690:626,y=panelFrame(m?'OPPONENT':'PLAYER',w,h),cw=w-60;P.acts=[];ctx.save();ctx.translate(W/2,y);const btn=(id,by,bh,lb,c,f)=>{chunky({x:0,y:by,w:cw,h:bh},lb,null,c);btnBox(id,W/2,y+by,cw,bh);P.acts.push({id,f});};
   ctx.save();ctx.translate(0,-h/2+136);ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.arc(0,0,66,0,7);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();drawAv(null,58,false,o.skin);ctx.restore();outlined(o.n,0,-h/2+246,LF(o.n.length>12?30:36),'#fff','#1a0640',7);
-  const S=[['u_trophy','Trophies',o.t],['u_battle','Wins',o.w],[null,'Level',o.lv]].filter(z=>z[2]!=null),bw=(cw-(S.length-1)*10)/S.length;S.forEach(([ic,t,v],i)=>{const x=-cw/2+i*(bw+10),c=x+bw/2,yy=-h/2+272;card(x,yy,bw,112);if(ic)sprite(ic,c,yy+28,36);else{ctx.save();ctx.translate(c,yy+28);ctx.scale(.9,.9);ctx.fillStyle='#ffd23a';ctx.strokeStyle='#7a3400';ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?8:19;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q);}ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
+  const S=[['u_trophy','Trophies',o.t],['u_battle','Wins',o.w],...(o.w==null&&o.g!=null?[['flag','Games',o.g]]:[]),[null,'Level',o.lv]].filter(z=>z[2]!=null),bw=(cw-(S.length-1)*10)/S.length;S.forEach(([ic,t,v],i)=>{const x=-cw/2+i*(bw+10),c=x+bw/2,yy=-h/2+272;card(x,yy,bw,112);if(ic==='flag')questIcon('flag',c,yy+28,20);else if(ic)sprite(ic,c,yy+28,36);else{ctx.save();ctx.translate(c,yy+28);ctx.scale(.9,.9);ctx.fillStyle='#ffd23a';ctx.strokeStyle='#7a3400';ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?8:19;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q);}ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
     outlined((v|0).toLocaleString('en-US'),c,yy+75,LF(28),'#ffe066','#1a0640',5);outlined(t,c,yy+99,LF(16),'#d8c8ff','#1a0640',3);});
-  btn('see',h/2-160,60,'WATCH THE BATTLE',FG.blue,()=>RPL.open(m));
+  // the best arena he can play in, and how our battles ended
+  {const A=[...ARENAS].reverse().find(a=>(o.lv||1)>=a.lvl)||ARENAS[0],yy=-h/2+394,won=me.filter(c=>c.w==='r').length,lost=me.filter(c=>c.w==='b').length,two=me.length>0,bw=two?(cw-10)/2:cw,c1=two?-cw/4-2.5:0;card(-cw/2,yy,bw,76);sprite(A.isl,c1-bw/2+42,yy+38,64);outlined('Best arena',c1-bw/2+82,yy+30,LF(15),'#d8c8ff','#1a0640',3,'left');outlined(A.name,c1-bw/2+82,yy+56,LF(two?18:23),'#fff','#1a0640',4,'left');
+    if(two){card(cw/2-bw,yy,bw,76);const c=cw/2-bw/2;outlined('You vs '+(o.n.length>9?o.n.slice(0,8)+'…':o.n),c,yy+28,LF(15),'#d8c8ff','#1a0640',3);outlined(`${won} - ${lost}`,c,yy+60,LF(28),won>=lost?'#9cf08a':'#ff9a9a','#1a0640',5);}}
+  if(m)btn('see',h/2-160,60,'WATCH THE BATTLE',FG.blue,()=>RPL.open(m));
   if(o.u&&FRS.is(o.u))outlined('You are friends',0,h/2-76,LF(22),'#9cf08a','#1a0640',4);else if(o.u&&FRS.sent[o.u])outlined('Friend request sent',0,h/2-76,LF(22),'#9cf08a','#1a0640',4);
-  else if(o.u&&!o.no&&FRS.asks&&FR_ON)btn('ask',h/2-82,60,'ADD FRIEND',FG.green,()=>FRS.ask(o.u,o.n));else if(!o.u&&m.m)outlined('Loading…',0,h/2-76,LF(20),'#d8c8ff','#1a0640',3);else if(o.no)outlined('Not taking friend requests',0,h/2-76,LF(18),'#d8c8ff','#1a0640',3);
+  else if(o.u&&!o.no&&FR_ON&&(m?FRS.asks:FRS.any))btn('ask',h/2-82,60,'ADD FRIEND',FG.green,()=>FRS.ask(o.u,o.n));else if(!o.u&&m&&m.m)outlined('Loading…',0,h/2-76,LF(20),'#d8c8ff','#1a0640',3);else if(o.no)outlined('Not taking friend requests',0,h/2-76,LF(18),'#d8c8ff','#1a0640',3);
   if(o.u){outlined('Report or block',0,h/2-20,LF(16),'#c8b4ee','#1a0640',3);btnBox('rep',W/2,y+h/2-24,200,36);P.acts.push({id:'rep',f:()=>playerDlg({u:o.u,n:o.n,t:o.t,lv:o.lv})});}ctx.restore();}
 setTimeout(()=>REC.boot(),0);
 // ---------- version 4 (hidden until TE.v4): play the same opponent again, a picture of the win to share, the store's own rating window ----------
@@ -1854,7 +1859,7 @@ const QPOOL=[{id:'win1',txt:'Win a game',n:1,ev:'win',c:35,xp:15,ic:'trophy'},{i
 const dayKey=()=>{const d=new Date();return d.getFullYear()*1000+Math.floor((d-new Date(d.getFullYear(),0,1))/864e5);};
 function quests(){const k=dayKey();if(!SAVE.q||SAVE.q.day!==k){let seed=k*9301+49297;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;const ids=QPOOL.map(q=>q.id);const pick=[];
     const main=['win1','win2','win3','play3','play5'];pick.push(main[Math.floor(rnd()*main.length)]);const evOf=id=>QPOOL.find(q=>q.id===id).ev;while(pick.length<3){const id=ids[Math.floor(rnd()*ids.length)];if(!pick.includes(id)&&!pick.some(p=>evOf(p)===evOf(id)))pick.push(id);}
-    SAVE.q={day:k,list:pick.map((id,i)=>({id,p:0,done:false,emo:i===2&&rnd()<.06&&SORC_EMO.some(e=>!emOwned().includes(e))}))};save();}return SAVE.q.list;}
+    SAVE.q={day:k,list:pick.map((id,i)=>({id,p:0,done:false}))};save();}return SAVE.q.list;}
 function quest(ev,n){achBump(ev,n);let ch=false;for(const q of quests()){const d=QPOOL.find(x=>x.id===q.id);if(d.ev===ev&&!q.done&&q.p<d.n){q.p=Math.min(d.n,q.p+(n||1));ch=true;}}if(ch)save();}
 const questReady=()=>quests().some(q=>!q.done&&q.p>=QPOOL.find(x=>x.id===q.id).n);
 function questIcon(ic,x,y,r){if(ic==='fire'||ic==='water'||ic==='earth'){ctx.save();ctx.translate(x,y+(ic==='fire'?r*.25:r*.1));ctx.scale(r/240,r/240);itemPic(ic,T,1);ctx.restore();}
@@ -1890,7 +1895,7 @@ function achVal(a){if(a.c&&SAVE.sg&&WAL.on()){if(a.st==='games')return SAVE.sg.g
 function achReady(){const A=achS();return ACH.filter(a=>!A.d.includes(a.id)&&achVal(a)>=a.n).length;}
 function grantEmoteK(k,delay){const own=emOwned();if(own.includes(k))return false;own.push(k);save();HOME.newEmo={k,t0:T+(delay||0)};setTimeout(()=>sfx('reward'),delay||0);return true;}
 function arenaEmoCheck(){const l=lvlOf(SAVE.xp).l;SAVE.arEmo=SAVE.arEmo||[];for(const [ai,k] of ARENA_EMO){if(l>=ARENAS[ai].lvl&&!SAVE.arEmo.includes(ai)){SAVE.arEmo.push(ai);if(grantEmoteK(k,400))toast(`${ARENAS[ai].name} unlocked: special emote!`);save();return;}}}
-function emSource(k){const a=ACH.find(z=>z.emo===k);if(a)return 'Achievement: '+a.t;const r=ARENA_EMO.find(z=>z[1]===k);if(r)return `Unlock ${ARENAS[r[0]].name} to get it`;if(SORC_EMO.includes(k))return 'Find it in the daily spin and quests';return 'Coming soon in special events';}
+function emSource(k){const a=ACH.find(z=>z.emo===k);if(a)return 'Achievement: '+a.t;const r=ARENA_EMO.find(z=>z[1]===k);if(r)return `Unlock ${ARENAS[r[0]].name} to get it`;if(SORC_EMO.includes(k))return 'Find it in the daily spin';return 'Coming soon in special events';}
 function achList(){const A=achS();return ACH.map(a=>({a,v:Math.min(a.n,achVal(a)),done:A.d.includes(a.id)})).sort((x,y)=>((y.v>=y.a.n&&!y.done)-(x.v>=x.a.n&&!x.done))||(x.done-y.done));}
 function drawAchRows(w,h){const L=achList(),per=6,pages=Math.ceil(L.length/per);HOME.apg=Math.max(0,Math.min(pages-1,HOME.apg||0));const cw=w-40,top=-h/2+128,rh=96;HOME.ab={};
   L.slice(HOME.apg*per,HOME.apg*per+per).forEach((r,i)=>{const a=r.a,y=top+i*(rh+8),full=r.v>=a.n;
@@ -1954,7 +1959,7 @@ function drawPanelInner(P,w){if(P.type==='friends'){drawFriends(P,w);return;}if(
    const r0=base+12,rh=54,barY=h/2-76,n=Math.max(0,Math.floor((barY-8-r0)/rh));
    for(let i=0;i<n;i++){const p=all[3+i];if(!p)break;const ry=r0+i*rh;card(-cw/2,ry,cw,rh-6,p.me);
      outlined(String(4+i),-cw/2+26,ry+31,'19px "Lilita One",Arial','#fff','#1a0640',4);
-     ctx.save();ctx.translate(-cw/2+66,ry+(rh-6)/2);drawAv(null,18,i%2===1,p.skin);ctx.restore();
+     ctx.save();ctx.translate(-cw/2+66,ry+(rh-6)/2);drawAv(null,18,false,p.skin);ctx.restore();
      outlined(p.n+(p.me?' (you)':''),-cw/2+94,ry+22,'18px "Lilita One",Arial',p.me?'#ffe066':'#fff','#1a0640',4,'left');
      outlined(`${p.g} game${p.g===1?'':'s'}`,-cw/2+94,ry+41,'13px "Lilita One",Arial','#d8c8ff','#1a0640',3,'left');
      sprite('u_trophy',cw/2-96,ry+24,24);outlined(p.t.toLocaleString('en-US'),cw/2-14,ry+31,'19px "Lilita One",Arial','#ffe066','#1a0640',4,'right');btnBox('rk'+(3+i),W/2,y+ry+(rh-6)/2,cw,rh-6);}
@@ -2064,7 +2069,7 @@ function panelTap(x,y){const P=HOME.panel,b=P.box;if(!b)return;if(!PAGE_MODE&&Ma
   if(P.type==='shop'){if(hitB('ad')){if(clk()<SAVE.adAt){toast('Next free coins soon');return;}HOME.ad={t0:T};HOME.panel=null;return;}
     if(PLAT!=='poki')for(const p of SHOP)if(hitB(p.id)){toast(BUY?'Purchases open in the store version':'Coming soon!');return;}if(PLAT!=='poki'&&hitB('noads'))toast(BUY?'Purchases open in the store version':'Coming soon!');}
   else if(P.type==='emotes'){for(let i=0;i<4;i++)if(hitB('slot'+i)){P.slot=i;return;}const own=emOwned(),eq=emEq();for(const i of EMIDS)if(hitB('em'+i)){if(!own.includes(i)){toast(emSource(i));emoSound(i);return;}P.tap={i,t0:T};emoSound(i);const j=eq.indexOf(i);if(j>=0)eq[j]=eq[P.slot];eq[P.slot]=i;P.slot=(P.slot+1)%4;save();return;}}
-  else if(P.type==='ranks'){for(const id of['all','month','week'])if(hitB('tab_'+id)){P.tab=id;return;}if(hitB('rkme')){HOME.panel={type:'stats',t0:T,st:myStats()};return;}for(let i=0;i<(P.list||[]).length;i++)if(hitB('rk'+i)){const p=P.list[i];if(p.me)HOME.panel={type:'stats',t0:T,st:myStats()};else playerDlg(p);return;}}
+  else if(P.type==='ranks'){for(const id of['all','month','week'])if(hitB('tab_'+id)){P.tab=id;return;}if(hitB('rkme')){HOME.panel={type:'stats',t0:T,st:myStats()};return;}for(let i=0;i<(P.list||[]).length;i++)if(hitB('rk'+i)){const p=P.list[i];if(p.me)HOME.panel={type:'stats',t0:T,st:myStats()};else{sfx('click');if(!FRS.list&&FR_ON)FRS.load();REC.look(p.u);HOME.panel={type:'opp',t0:T,p};}return;}}
   else if(P.type==='profile'){if(hitB('stats')){HOME.panel={type:'stats',t0:T,st:myStats()};return;}AVS.forEach((a,i)=>{if(hitB('av'+i)){SAVE.av=a.k;SAVE.skin=a.skin;save();}});if(hitB('emotes')){HOME.panel={type:'emotes',t0:T,slot:0};return;}}
   else if(P.type==='settings'){if(FRS.asks&&hitB('frq')){const v=SAVE.frq===0?1:0;SAVE.frq=v;save();ONL.rpc('set_asks',{yes:!!v}).catch(()=>{SAVE.frq=v?0:1;save();toast('Could not save, try again');});return;}
     for(const k of['snd','mus','vib'])if(hitB(k)){SAVE[k]=SAVE[k]?0:1;save();return;}
@@ -2356,7 +2361,7 @@ function drawQuests(){if(!HOME.qopen&&!PAGE_MODE)return;const u=PAGE_MODE?1:ease
     outlined(d.txt,-cw/2+102,y+40,'22px "Lilita One",Arial','#fff','#1a0640',4,'left');
     const bx=-cw/2+102,bw=cw-102-150;ctx.fillStyle='rgba(0,0,0,.4)';rrect(bx,y+56,bw,20,10);ctx.fill();const pg=ctx.createLinearGradient(bx,0,bx+bw,0);pg.addColorStop(0,'#ffe066');pg.addColorStop(1,'#ff9a1a');ctx.fillStyle=pg;rrect(bx,y+56,Math.max(20,bw*q.p/d.n),20,10);ctx.fill();
     outlined(`${q.p} / ${d.n}`,bx+bw/2,y+72,'16px "Lilita One",Arial','#fff','#1a0640',4);
-    if(q.emo){ctx.save();ctx.globalAlpha=.9;emCard(16,bx+18,y+94,34);ctx.restore();outlined('EMOTE',bx+38,y+100,'18px "Lilita One",Arial','#9fe0ff','#1a0640',4,'left');}else{coin(bx+12,y+93,10);outlined(`${d.c}`,bx+28,y+100,'18px "Lilita One",Arial','#ffe066','#1a0640',4,'left');}outlined(`+${d.xp} XP`,bx+(q.emo?110:90),y+100,'16px "Lilita One",Arial','#d8b8ff','#1a0640',4,'left');
+    {coin(bx+12,y+93,10);outlined(`${d.c}`,bx+28,y+100,'18px "Lilita One",Arial','#ffe066','#1a0640',4,'left');}outlined(`+${d.xp} XP`,bx+90,y+100,'16px "Lilita One",Arial','#d8b8ff','#1a0640',4,'left');
     const b={x:QB.x+cw/2-72,y:QB.y+y+56,w:118,h:52};(HOME.qb=HOME.qb||{})[q.id]=b;
     if(q.done){star(cw/2-72,y+56,22,'#ffd23a','#7a3400',3);outlined('DONE',cw/2-72,y+96,'16px "Lilita One",Arial','#ffe066','#1a0640',4);}
     else if(full){ctx.save();ctx.translate(-QB.x,-QB.y);chunky(b,'CLAIM',null,['#8ce05a','#3aa01e','#1c5a0a','#123a06'],1+.04*Math.sin(T/200));ctx.restore();}
@@ -2366,7 +2371,7 @@ function drawQuests(){if(!HOME.qopen&&!PAGE_MODE)return;const u=PAGE_MODE?1:ease
   ctx.restore();}
 function questTap(x,y){const w=Math.min(QB.w,VW-30),h=QB.h;if(!PAGE_MODE&&Math.hypot(x-(QB.x+w/2-14),y-(QB.y-h/2+14))<34||Math.abs(x-QB.x)>w/2||Math.abs(y-QB.y)>h/2+20){HOME.qopen=0;return;}
   for(const b of (HOME.qtb||[]))if(Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2){HOME.qtab=b.id;return;}if(HOME.qtab==='ach'){achTap(x,y);return;}
-  for(const q of quests()){const d=QPOOL.find(z=>z.id===q.id);const qb=(HOME.qb||{})[q.id];if(qb&&!q.done&&q.p>=d.n&&Math.abs(x-qb.x)<qb.w/2&&Math.abs(y-qb.y)<qb.h/2){if(q.emo){q.done=true;SAVE.xp+=d.xp;if(grantEmote(0,SORC_EMO)>=0){save();toast(`New emote! +${d.xp} XP`);return;}}
+  for(const q of quests()){const d=QPOOL.find(z=>z.id===q.id);const qb=(HOME.qb||{})[q.id];if(qb&&!q.done&&q.p>=d.n&&Math.abs(x-qb.x)<qb.w/2&&Math.abs(y-qb.y)<qb.h/2){
       if(WAL.on()){if(HOME.qBusy)return;HOME.qBusy=1;WAL.call('claim_quest',{qid:q.id,day:dayKey()}).then(w=>{HOME.qBusy=0;if(w.err&&!/already|quests done/.test(w.err)){toast('Could not claim, try again');return;}if(!q.done){q.done=true;SAVE.xp+=d.xp;}save();if(w.v){giveCoins(w.v,qb.x,qb.y,1);toast(`+${w.v} coins, +${d.xp} XP`);}});return;}
       q.done=true;SAVE.xp+=d.xp;giveCoins(d.c,qb.x,qb.y);save();toast(`+${d.c} coins, +${d.xp} XP`);return;}}}
 const WHEEL=[{v:25,c:'#ff5a5a'},{v:50,c:'#ffb02e'},{v:10,c:'#7ad04a'},{v:100,c:'#3aa8ff'},{v:30,c:'#b066ff'},{v:250,c:'#ff5a9e'},{v:75,c:'#2ec4b6'},{v:500,c:'#ffd700',jack:1}];
