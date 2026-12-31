@@ -732,7 +732,7 @@ function newGame(){
   for(let i=0;i<14;i++){pieces.push({team:'r',r:4+Math.floor(i/7),c:i%7,item:R[i],seed:seed++});pieces.push({team:'b',r:1-Math.floor(i/7),c:i%7,item:B[i],seed:seed++});}
   pieces.forEach((p,i)=>{p.ox=p.oy=0;p.fid=null;p.hide=false;p.uid='p'+i;});
   parts=[];battle={idle:true};trapFx=null;banner=null;dim=0;shake=flash=0;lights=[];cam={x:W/2,y:FEET-260,z:1};
-  Object.assign(G,{turn:'r',sel:null,moves:[],busy:false,over:null,anim:null,started:false,phase:'flag',setupT:0,miss:{}});}
+  Object.assign(G,{turn:'r',sel:null,moves:[],busy:false,over:null,anim:null,started:false,phase:'flag',setupT:0,hit:0,why:null,miss:{}});}
 function shuffleOwn(){if(G.started||G.busy||G.phase==='play')return;const free=pieces.filter(p=>p.team==='r'&&p.item!=='flag'&&p.item!=='air'),el=free.map(p=>p.item);
   for(let i=el.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[el[i],el[j]]=[el[j],el[i]];}free.forEach((p,i)=>{p.item=el[i];p.react={t0:T+Math.random()*250,k:'cheer'};});}
 const EMN=42,PHRASES=['Hello!','Good luck!','Well played!','Good game!'];
@@ -1121,7 +1121,7 @@ G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new ele
   b.tfb=null;b.tcol=null;b.choose=null;b.fb=null;b.hit=null;b.thrown=null;b.vEff=null;b.toss=null;r.expr=e.expr='calm';r.item=e.item=null;
   b.t=combo.tie?700+600+2300:700+600+1400;if(combo.tie){r.item=e.item=combo.a;}if(coin){G.coin={t0:T,w:W_.team};sfx('coinflip');}};
 function finishBattle(){voxStop();if(ONL.on)ONL.saw();
-  const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'&&!RPL.on){if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
+  const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'&&!RPL.on){G.hit=1;if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
   (G.pops=G.pops||[]).push({team:L_.team,t:T});
   if(combo.trap){L_.dead=true;L_.hide=true;W_.oy=0;W_.lift=0;trapFx=null;W_.rev=false;W_.seen=1;}
   else{L_.dead=true;L_.hide=true;W_.hide=false;W_.rev=true;W_.r=G.def.r;W_.c=G.def.c;W_.ox=W_.oy=0;W_.lift=0;W_.busy=false;}
@@ -1174,7 +1174,7 @@ const GHV={};function drawSetupUI(){if(RPL.on)return;let anyH=false;const btn=(b
 const TURN_STEPS=[15000,10000,6000];function turnMs(t){const m=(G.miss&&G.miss[t])||0;return TURN_STEPS[Math.min(m,2)];}
 function turnLeft(){if(TUT.on||RPL.on)return null;if(G.hold&&ONL.on){G.turnT=T;return null;}if(G.phase!=='play'||G.over||G.busy||G.anim)return null;return Math.max(0,turnMs(G.turn)-(T-(G.turnT??T)));}
 function turnTimeout(){if(G.turn!=='r'||(G.hold&&ONL.on))return;const L=turnLeft();if(L===null||L>0)return;const own=pieces.filter(p=>p.team==='r'&&!p.dead&&legal(p).length);if(!own.length)return;
-  G.miss=G.miss||{};G.miss.r=(G.miss.r||0)+1;if(G.miss.r>=3){G.sel=null;G.moves=[];toastGame('You ran out of time 3 times');REC.end('b','l');ONL.resign();gameOver('b');return;}
+  G.miss=G.miss||{};G.miss.r=(G.miss.r||0)+1;if(G.miss.r>=3){G.sel=null;G.moves=[];G.why='You ran out of time 3 times';toastGame(G.why);REC.end('b','l');ONL.resign();gameOver('b');return;}
   const p=own[Math.floor(Math.random()*own.length)],m0=legal(p),m1=m0.filter(q=>!isDanger(p,q.r,q.c)),m=m1.length?m1:m0,mv=m[Math.floor(Math.random()*m.length)];G.sel=null;G.moves=[];toastGame(G.miss.r===1?'Time\'s up! Next turn: 10 seconds':'Time\'s up again! Next turn: 6 seconds');G.autoMv=1;doMove(p,mv.r,mv.c);}
 function toastGame(t){G.toast={t,t0:T};}
 function drawGameToast(){const q=G.toast;if(!q)return;const a=T-q.t0;if(a>2200){G.toast=null;return;}ctx.save();ctx.globalAlpha=Math.min(1,a/150,(2200-a)/300);ctx.font='22px "Lilita One",Arial';const w=ctx.measureText(q.t).width+40;
@@ -1222,7 +1222,7 @@ function drawOver(){if(!G.over)return;const win=G.over==='r',t=T-G.overT;if(t<0)
       const g=ctx.createLinearGradient(0,-60,0,6);g.addColorStop(0,'#fffbe0');g.addColorStop(1,win?'#ffb52a':'#b9a6ff');ctx.fillStyle=g;ctx.fillText(ch,-ws[i]/2,0);
       if(t>1100){const sx=((t-1100)%2200)/2200*(tw+300)-150-(x-(W/2-tw/2));ctx.globalCompositeOperation='source-atop';const sg=ctx.createLinearGradient(sx-40,0,sx+40,0);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.8)');sg.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sg;ctx.fillText(ch,-ws[i]/2,0);}
       ctx.restore();}x+=ws[i];});
-  if(t>900){ctx.globalAlpha=Math.min(1,(t-900)/300);ctx.textAlign='center';ctx.font='600 22px Fredoka,Arial';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,.6)';const sub=G.over==='d'?'No battle for 40 moves':win?'You captured the enemy flag!':'The enemy captured your flag';ctx.strokeText(sub,W/2,wy+144);ctx.fillStyle='#fff3d6';ctx.fillText(sub,W/2,wy+144);}
+  if(t>900){ctx.globalAlpha=Math.min(1,(t-900)/300);ctx.textAlign='center';ctx.font='600 22px Fredoka,Arial';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,.6)';const sub=G.why?G.why:G.over==='d'?'No battle for 40 moves':win?'You captured the enemy flag!':'The enemy captured your flag';ctx.strokeText(sub,W/2,wy+144);ctx.fillStyle='#fff3d6';ctx.fillText(sub,W/2,wy+144);}
   ctx.restore();
   // the buttons pop in
   if(V4)RM.draw(t);else if(t>1500){const k=ease.back(Math.min(1,(t-1500)/350)),b=PLAYB,p=1+.04*Math.sin(t/220);ctx.save();ctx.translate(b.x,b.y);ctx.scale(k*p,k*p);const bg=ctx.createLinearGradient(0,-b.h/2,0,b.h/2);bg.addColorStop(0,'#ffe48a');bg.addColorStop(1,'#e0a52a');ctx.fillStyle=bg;ctx.strokeStyle='#2a1a08';ctx.lineWidth=4;rrect(-b.w/2,-b.h/2,b.w,b.h,18);ctx.fill();ctx.stroke();
@@ -2262,8 +2262,8 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
   // build the local board so each piece knows its server id
   begin(){this.on=true;this.pf=null;this.log('device',{ua:navigator.userAgent.slice(0,200),scr:innerWidth+'x'+innerHeight,ratio:window.devicePixelRatio,canvas:cv.width+'x'+cv.height,plat:PLAT});for(let i=0;i<14;i++)for(const t of['r','b']){const sr=t==='r'?4+Math.floor(i/7):1-Math.floor(i/7),sc=i%7,l=this.L(sr,sc),p=pieces.find(q=>q.r===l.r&&q.c===l.c);if(p)p.sid=t+i;}
     pieces.forEach(p=>{if(p.team==='b')p.item=null;});},
-  async ready(){this.hello();const army={};pieces.filter(p=>p.team==='r').forEach(p=>army[p.sid]=p.item);this.waitArmy=true;G.busy=true;
-    try{await this.rpc('submit_army',{m:this.m,army});this.fetch();}catch(e){this.waitArmy=false;G.busy=false;toastGame('Server error, try again');}},
+  async ready(){this.hello();const army={};pieces.filter(p=>p.team==='r').forEach(p=>army[p.sid]=p.item);this.waitArmy=true;this.armyAt=Date.now();G.busy=true;
+    try{await this.rpc('submit_army',{m:this.m,army});this.fetch();}catch(e){this.waitArmy=false;G.busy=false;toastGame('Server error, try again');this.fetch();}},
   // my own move starts at once and the server confirms it in the background. A step onto an empty square is played to the end;
   // an attack jumps and waits in the air for the result, because only the server knows what the enemy holds
   async send(p,r,c){const s=this.team==='b'?{r:5-r,c:6-c}:{r,c},tgt=pieceAt(r,c),mine=this.mine={piece:p.sid,p,r:s.r,c:s.c,def:tgt?tgt.sid:null,t0:Date.now()};
@@ -2309,7 +2309,11 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
       if(sp.rev){p.rev=true;if(sp.item&&p.team==='b')p.item=sp.item;}}
     pieces=pieces.filter(p=>!p.dead);this.q=this.q.filter(x=>x.over!==undefined);G.sel=null;G.moves=[];G.busy=false;REC.snap();},
   inSync(R){if(!R||!R.board)return true;for(const sp of R.board){const p=pieces.find(q=>q.sid===sp.id);if(sp.dead){if(p)return false;continue;}if(!p)return false;const l=this.L(sp.r,sp.c);if(p.r!==l.r||p.c!==l.c)return false;}return true;},
-  tick(){if(!this.on||G.phase!=='play')return;
+  // before the battle: the opponent left, or never chose his flag and trap. The server gives me the win 45 s after I was ready
+  setup(){if(G.over)return;const x=this.q.find(q=>q.over!==undefined);
+    if(x){const mine=x.over===this.team,was=this.waitArmy;this.q=[];this.waitArmy=false;Object.assign(G,{phase:'play',started:true,busy:false,intro:0,sel:null,moves:[]});G.why=mine?(was&&Date.now()-this.armyAt>40000?'Your opponent did not get ready':'Your opponent left'):'You were away too long';toastGame(G.why);gameOver(x.over==='d'?'d':this.lt(x.over));return;}
+    if(this.waitArmy&&Date.now()-this.armyAt>46500&&Date.now()-this.claimAt>4000){this.claimAt=Date.now();this.rpc('claim_timeout',{m:this.m}).then(()=>this.fetch(),()=>{});}},
+  tick(){if(!this.on)return;if(G.phase!=='play'){this.setup();return;}
     G.hold=this.holding();if(!G.hold)G.holdT=0;else if(!G.holdT)G.holdT=T;G.holdS=G.hold&&T-G.holdT>(G.holdTap===G.holdT?0:WAIT_MS); // a short gap is not shown, unless he tries to move
     // a tie is being decided: the server's answer gives both picks
     if(this.inTie&&battle.choose!=null&&!G.picked&&this.q.length){const x=this.q[0];if(x.ev&&(x.ev.kind==='battle'||x.ev.kind==='tie')){this.q.shift();const ev=x.ev,a=this.bySid(ev.att),d=this.bySid(ev.def);
@@ -2317,7 +2321,7 @@ const ONL={evN:0,seen:new Set(),on:false,m:null,team:null,arena:null,ch:null,key
           if(ev.coin){const w=this.bySid(ev.winner);G.forceCoin=w?w.team:null;}}
         this.sentPick=false;this.want=null;this.curN=+ev.n||0;this.curT=Date.now();G.picked=true;G.waitT=T;if(ev.kind!=='tie')this.inTie=false;return;}}
     if(this.q.length&&this.idle()){const x=this.q.shift();
-      if(x.over!==undefined){if(!G.over){const w=x.over;toastGame(w==='d'?'Draw':'Game over');{const R=this.last;if(w===this.team&&R&&R.board&&!(R.last_event&&R.last_event.kind==='flag')&&(R.quiet||0)<40&&R.board.filter(q=>q.team!==this.team&&!q.dead).length>2){toastGame('Your opponent left');REC.end('r','o');}}gameOver(w==='d'?'d':this.lt(w));}return;}
+      if(x.over!==undefined){if(!G.over){const w=x.over;toastGame(w==='d'?'Draw':'Game over');{const R=this.last;if(w===this.team&&R&&R.board&&!(R.last_event&&R.last_event.kind==='flag')&&(R.quiet||0)<40&&R.board.filter(q=>q.team!==this.team&&!q.dead).length>2){G.why='Your opponent left';toastGame(G.why);REC.end('r','o');}}gameOver(w==='d'?'d':this.lt(w));}return;}
       const ev=x.ev,mover=this.bySid(ev.piece||ev.att);if(!mover){this.sync(this.last);return;}G.turn=mover.team;
       const adj=(r,c)=>Math.abs(mover.r-r)+Math.abs(mover.c-c)===1;
       if(ev.kind==='move'||ev.kind==='zap'){const l=this.L(ev.r,ev.c);if(!adj(l.r,l.c)||pieceAt(l.r,l.c)){this.sync(this.last);return;}doMove(mover,l.r,l.c,1);}
@@ -2779,8 +2783,8 @@ function walFinish(res){if(!WAL.on()||!STAKE)return;if(STAKE.real){setTimeout(()
   WAL.lastFin=st.g?go(st.g):new Promise(r=>{let n=0;const iv=setInterval(()=>{if(st.g||++n>40){clearInterval(iv);r(go(st.g));}},150);});st.done=1;}
 // my soldiers still standing (12 at the start, without the flag and the trap)
 function myAlive(){return pieces.filter(p=>p.team==='r'&&!p.dead&&p.item!=='flag'&&p.item!=='air').length;}
-// winning without losing a soldier counts against a friend too (the server pays it once per player)
-function settleMatch(win){if(win&&myAlive()>=12)achBump('clean12');if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;save();return;}walFinish(win?'w':'l');quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(myAlive()>=10)quest('clean');}SAVE.games++;SAVE.since=SAVE.since||Date.now();{const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:win?1:0,o:G.oppName||'Computer',ar:THEME,d,xp:win?(on?40:20):(on?15:8),on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);}
+// winning without losing a soldier counts against a friend too (the server pays it once per player). A win because he never came does not count
+function settleMatch(win){if(win&&G.hit&&myAlive()>=12)achBump('clean12');if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;save();return;}walFinish(win?'w':'l');quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(myAlive()>=10)quest('clean');}SAVE.games++;SAVE.since=SAVE.since||Date.now();{const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:win?1:0,o:G.oppName||'Computer',ar:THEME,d,xp:win?(on?40:20):(on?15:8),on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);}
   SAVE.cw=Math.min(6,(SAVE.cw||0)+2);if(win)SAVE.wins++;SAVE.stk=win?(SAVE.stk||0)+1:0;SAVE.bstk=Math.max(SAVE.bstk||0,SAVE.stk);SAVE.xp+=win?(STAKE&&STAKE.online?40:20):(STAKE&&STAKE.online?15:8);
   if(STAKE&&STAKE.online){SAVE.onl++;if(win){SAVE.onw++;quest('online');SAVE.coins+=STAKE.prize;SAVE.tr+=30;}else SAVE.tr=Math.max(0,SAVE.tr-15);SAVE.best=Math.max(SAVE.best,SAVE.tr);}
   else if(win){quest('cpu');SAVE.coins+=CPU_REWARD;}save();}
