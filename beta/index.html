@@ -1073,7 +1073,7 @@ function tap(x,y){if(RPL.on)return;if(SCENE==='home'){homeTap(x,y);return;}if(G.
   if(!G.over&&emoteTap(x,y))return;
   if(PLAT!=='poki'&&!G.over&&(battle.idle||!battle.r)&&y>M.cb&&y<M.cb+60*M.k&&Math.abs(x-W/2)<250*M.k){oppDlg();return;}
   // SKIP button during a battle plays the rest of it fast; ties and the coin toss are never skipped
-  if(canSkip()&&Math.abs(x-SKB.x)<SKB.w/2+8&&Math.abs(y-SKB.y)<SKB.h/2+8){battle.fast=1;sfx('click');return;}
+  if(canSkip()&&Math.abs(x-SKB.x)<SKB.w/2+8&&Math.abs(y-SKB.y)<SKB.h/2+8){battle.fast=1;sfx('click');WIRE.seen();return;}
   if(G.over&&V4){if(T>G.overT+1500)RM.hit(x,y);return;}
   if(G.over){if(adsOn()&&T>G.overT+1500&&!G.adUsed&&G.paid>0&&Math.abs(x-ADB.x)<ADB.w/2&&Math.abs(y-ADB.y)<ADB.h/2){G.adUsed=true;const win=G.over==='r'||G.winTeam==='r'||G.paid>0;const kind=G.paid?'double':'half',v=G.paid;goHome(true);playAd(kind,v);return;}if(T>G.overT+1500&&Math.abs(x-PLAYB.x)<PLAYB.w/2&&Math.abs(y-PLAYB.y)<PLAYB.h/2)goHome();return;}
   if((G.phase==='play')&&!G.over&&battle.idle&&Math.abs(x-NEWB2.x)<NEWB2.w/2&&Math.abs(y-NEWB2.y)<NEWB2.h/2){goHome();return;}
@@ -1120,7 +1120,7 @@ G.resolveTie=(b,r,e)=>{G.chooseT=null; // new weapons become the pieces' new ele
   combo=makeCombo(W_.item,L_.item);G.picked=false;G.pickR=G.pickB=null;
   b.tfb=null;b.tcol=null;b.choose=null;b.fb=null;b.hit=null;b.thrown=null;b.vEff=null;b.toss=null;r.expr=e.expr='calm';r.item=e.item=null;
   b.t=combo.tie?700+600+2300:700+600+1400;if(combo.tie){r.item=e.item=combo.a;}if(coin){G.coin={t0:T,w:W_.team};sfx('coinflip');}};
-function finishBattle(){voxStop();if(ONL.on)ONL.saw();
+function finishBattle(){voxStop();if(ONL.on)ONL.saw();WIRE.seen();
   const W_=G.W,L_=G.L,fw=combo.flagWin;if(W_&&W_.team==='r'&&!RPL.on){G.hit=1;if(fw){quest('flag');SAVE.fl=(SAVE.fl||0)+1;}else if(combo.trap){quest('trap');SAVE.trp=(SAVE.trp||0)+1;}else{quest('b_'+W_.item);quest('kill');if(G.wasTie)quest('tie');}}G.wasTie=false;
   (G.pops=G.pops||[]).push({team:L_.team,t:T});
   if(combo.trap){L_.dead=true;L_.hide=true;W_.oy=0;W_.lift=0;trapFx=null;W_.rev=false;W_.seen=1;}
@@ -1668,7 +1668,7 @@ const RPL={on:0,rec:null,n:0,play:1,sp:1,wait:0,cur:null,ti:0,after:null,done:0,
   landed(){this.n++;if(this.rec.k&&this.rec.k===this.n&&this.n<this.rec.e.length)toastGame('You left the match here');this.cur=null;this.after=null;this.wait=T+(this.rec.live?60:380);G.busy=true;if(this.n>=this.rec.e.length&&!(this.rec.live&&!this.rec.over))this.finish();else G.turn=this.team(this.n);},
   // the emotes sent at this point of the match, one after the other
   emotes(){const L=this.rec.em;if(!L||T<this.emT)return;const x=L[this.emI];if(!x||x[0]>this.n)return;this.emI++;if(x[0]<this.n)return;this.emT=T+900;emoSound(x[2]);(G.emb=G.emb||{})[x[1]]={e:x[2],t0:T};},
-  tick(){if(!this.on)return;const R=this.rec,e=this.cur;speed=this.play&&!this.drag?this.sp:0;if(R.live){const late=R.e.length-this.n;speed=late>2?2.6:late>1?1.7:1;if(late>5&&!e){this.seek(R.e.length-2);return;}if(!this.done&&!e&&R.over&&this.n>=R.e.length&&T>this.wait)this.finish();}if(R.live&&R.over&&e&&battle.choose!=null&&!G.picked&&this.ti>=(e.t||[]).length){R.e.length=this.n;this.seek(this.n);return;}if(!speed)return;this.emotes();
+  tick(){if(!this.on)return;const R=this.rec,e=this.cur;speed=this.play&&!this.drag?this.sp:0;if(R.live){const late=R.e.length-this.n;speed=late>2?2.6:late>1?1.7:1;if(e&&e.d!=null&&!battle.idle&&!battle.done&&battle.t>300&&LIVE.skipped()){battle.fast=1;speed=1;}if(late>5&&!e){this.seek(R.e.length-2);return;}if(!this.done&&!e&&R.over&&this.n>=R.e.length&&T>this.wait)this.finish();}if(R.live&&R.over&&e&&battle.choose!=null&&!G.picked&&this.ti>=(e.t||[]).length){R.e.length=this.n;this.seek(this.n);return;}if(!speed)return;this.emotes();
     if(e&&e.t&&battle.choose!=null&&!G.picked&&this.ti<e.t.length){const t=e.t[this.ti++];G.pickR=ICN[t[0]];G.pickB=ICN[t[1]];this.after=[ICN[t[3]],ICN[t[4]]];G.forceCoin=t[2]||null;G.picked=true;G.waitT=T;return;}
     if(this.done||e||T<this.wait||!ONL.idle())return;const x=R.e[this.n];if(!x)return;
     if(x.s){this.seek(this.n+1);return;}
@@ -1716,13 +1716,17 @@ for(const t of['pointerdown','pointermove','pointerup','pointercancel'])addEvent
 // WIRE = a tiny "something happened" signal between the players and whoever watches them. It carries nothing about the battle:
 // the viewer then asks the server, which decides what he may see
 const WIRE={ch:null,id:null,at:0,
-  join(id,see){if(this.id===id||!AUTH.sb||!id)return;this.leave();this.id=id;try{const ch=this.ch=AUTH.sb.channel('w:'+id);ch.on('broadcast',{event:'mv'},()=>{this.at=Date.now();if(see)LIVE.now();}).on('broadcast',{event:'hi'},()=>{if(!see)EYES.ask();}).subscribe(s=>{if(s==='SUBSCRIBED'&&see)this.say('hi');});}catch(e){}},
+  join(id,see){if(this.id===id||!AUTH.sb||!id)return;this.leave();this.id=id;try{const ch=this.ch=AUTH.sb.channel('w:'+id);ch.on('broadcast',{event:'mv'},()=>{this.at=Date.now();if(see)LIVE.now();}).on('broadcast',{event:'hi'},()=>{if(!see)EYES.ask();}).on('broadcast',{event:'sk'},m=>{const q=m&&m.payload;if(see&&q&&+q.n)LIVE.sk[q.t]=Math.max(LIVE.sk[q.t]||0,+q.n);}).subscribe(s=>{if(s==='SUBSCRIBED'&&see)this.say('hi');});}catch(e){}},
   leave(){if(this.ch)try{AUTH.sb.removeChannel(this.ch);}catch(e){}this.ch=null;this.id=null;this.at=0;},
-  say(ev){try{const p=this.ch&&this.ch.send({type:'broadcast',event:ev,payload:{}});if(p&&p.catch)p.catch(()=>{});}catch(e){}}};
-const LIVE={k:0,n:0,bad:0,ev:[],
+  // "I skipped or finished battle number n": when nobody is watching it on the players' side any more, the viewer's battle is played fast too
+  seen(){if(RPL.on||!this.ch||!EYES.n)return;let n=0;if(ONL.on)n=ONL.curN;else if(CAST.g){CAST.list(false);n=CAST.out.length;}if(n)this.say('sk',{n,t:ONL.on?ONL.team:'c'});},
+  say(ev,pl){try{const p=this.ch&&this.ch.send({type:'broadcast',event:ev,payload:pl||{}});if(p&&p.catch)p.catch(()=>{});}catch(e){}}};
+const LIVE={k:0,n:0,bad:0,ev:[],sk:{},
+  // the players are done with the battle on the viewer's screen: both skipped or finished it, or one of them has already moved on
+  skipped(){const c=this.c,s=this.sk;if(c.e.length>RPL.n+1)return true;const n=s.c!=null?s.c:Math.min(s.r||0,s.b||0);return n>0&&n>=this.last();},
   async open(f){if(this.busy||RPL.on||HOME.mm||ONL.on)return;this.busy=1;let r=null;try{r=await ONL.rpc('watch_friend',{who:f.u,mid:null,after:0});}catch(e){}this.busy=0;if(SCENE!=='home'||HOME.mm||ONL.on||RPL.on)return;
     if(!r||r.err){toast(r?'The battle is over':'Could not connect, try again');if(r)FRS.load();return;}
-    const p=[];for(let i=0;i<14;i++)p.push([2*i,4+(i/7|0),i%7,'?'],[2*i+1,1-(i/7|0),i%7,'?']);if(r.cpu&&Array.isArray(r.p)&&r.p.length===28)p.splice(0,28,...r.p.map(a=>[+a[0],+a[1],+a[2],'?']));this.ev=[];this.u=f.u;this.bad=0;
+    const p=[];for(let i=0;i<14;i++)p.push([2*i,4+(i/7|0),i%7,'?'],[2*i+1,1-(i/7|0),i%7,'?']);if(r.cpu&&Array.isArray(r.p)&&r.p.length===28)p.splice(0,28,...r.p.map(a=>[+a[0],+a[1],+a[2],'?']));this.ev=[];this.sk={};this.u=f.u;this.bad=0;
     const c=this.c={v:1,live:1,nm:r.a.n,nt:r.a.t,ms:r.a.skin,o:r.b.n,ot:r.b.t,os:r.b.skin==='sorc'?'sorc':'wiz',th:r.arena,on:1,m:r.m,tm:r.team,p,e:[]};this.got(r);const n=c.e.length-(this.open_tie(c.e[c.e.length-1])?1:0);RPL.open(c);if(n)RPL.seek(n);const k=++this.k;WIRE.join(r.m,1);this.loop(k);},
   // the battle on the screen now goes on with what has just arrived
   same(){if(RPL.on&&RPL.rec===this.c&&RPL.cur&&this.c.e[RPL.n])RPL.cur=this.c.e[RPL.n];},
