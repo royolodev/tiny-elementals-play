@@ -2599,7 +2599,7 @@ function drawBattlePage(lv,ty,ny,A){
    ctx.restore();
    arenaTitle(A,W/2,b.y-196);
    chevron(HB.left,-1,SAVE.arena===0);chevron(HB.right,1,SAVE.arena===ARENAS.length-1);
-   {const py=b.y+206;ctx.save();ctx.fillStyle='rgba(40,12,70,.75)';ctx.strokeStyle='#ffd23a';ctx.lineWidth=2;const f21='21px "Lilita One",Arial',c=A.prize.toLocaleString('en-US'),e='+'+entryTr(A.entry);ctx.font=f21;const wc=ctx.measureText(c).width,we=ctx.measureText(e).width,w=18+40+12+26+wc+18+28+we+18;let x=W/2-w/2;rrect(x,py-17,w,34,17);ctx.fill();ctx.stroke();ctx.restore();x+=18;outlined('WIN',x+20,py+7,'18px "Lilita One",Arial','#ffe066','#2a0a50',4);x+=52;coin(x+12,py,12);x+=28;outlined(c,x,py+8,f21,'#fff','#2a0a50',4,'left');x+=wc+16;sprite('u_trophy',x+13,py,26);x+=30;outlined(e,x,py+8,f21,'#fff','#2a0a50',4,'left');}
+   {const py=b.y+206;ctx.save();ctx.fillStyle='rgba(40,12,70,.75)';ctx.strokeStyle='#ffd23a';ctx.lineWidth=2;rrect(W/2-96,py-17,192,34,17);ctx.fill();ctx.stroke();ctx.restore();outlined('WIN',W/2-58,py+7,'18px "Lilita One",Arial','#ffe066','#2a0a50',4);coin(W/2-18,py,12);outlined(A.prize.toLocaleString('en-US'),W/2+2,py+8,'21px "Lilita One",Arial','#fff','#2a0a50',4,'left');}
    for(let i=0;i<ARENAS.length;i++){ctx.fillStyle=i===SAVE.arena?'#ffd23a':'rgba(255,255,255,.45)';ctx.strokeStyle='rgba(58,20,80,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2-27+i*18,b.y+178,i===SAVE.arena?7:5,0,7);ctx.fill();ctx.stroke();}}
   // --- chest (left) and wheel (right) resting on clouds
   {HOME.hc=(HOME.hc||0)+((HOME.hov==='chest'?1:0)-(HOME.hc||0))*.2;HOME.hw=(HOME.hw||0)+((HOME.hov==='wheel'?1:0)-(HOME.hw||0))*.2;
