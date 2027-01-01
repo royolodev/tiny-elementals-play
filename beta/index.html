@@ -712,12 +712,12 @@ function drawOverlay(){drawChoose();drawCoin();
   if(banner){const u=(T-banner.t0)/1500;if(u>1)banner=null;else{const sc=u<.15?ease.back(u/.15):1;ctx.save();ctx.globalAlpha=u>.8?(1-u)/.2:1;
     ctx.translate(W/2,BY+40);ctx.scale(sc,sc);ctx.font='44px \"Lilita One\",Arial';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=8;ctx.strokeStyle='#3a1500';ctx.strokeText(banner.t,0,0);ctx.fillStyle='#ffcf4a';ctx.fillText(banner.t,0,0);ctx.restore();}}}
 let last=0;
-// The phone stops the game while its screen is off or another app is open. In an online battle the clock goes on without him,
-// and after 45 seconds the battle is lost, exactly as against a real person. Practice against the computer simply waits.
+// The phone stops the game while its screen is off or another app is open. The clock goes on without him,
+// and after 45 seconds the battle is lost, exactly as against a real person. Practice against the computer too (owner, 1.1.2027); only the tutorial waits.
 const AWAY={at:Date.now(),MAX:45000,
   frame(){const n=Date.now(),d=n-this.at;this.at=n;if(d>1500&&SCENE==='game')this.back(d);},
   lose(){G.why='You were away too long';if(G.phase!=='play')Object.assign(G,{phase:'play',started:true,intro:0});Object.assign(G,{sel:null,moves:[],busy:false,anim:null,coin:null,chooseT:null,zap:null});voxStop();battle={idle:true};combo={};MIR=false;dim=0;lights=[];cam={x:W/2,y:FEET-260,z:1};for(const q of pieces){q.ox=q.oy=0;q.lift=0;q.busy=false;q.hide=false;}ONL.waitArmy=false;toastGame(G.why);REC.end('b','l');gameOver('b');},
-  back(d){if(TUT.on||RPL.on||G.over||!STAKE||!STAKE.online||combo.flagWin)return; // a flag that was already taken decides the battle
+  back(d){if(TUT.on||RPL.on||G.over||!STAKE||combo.flagWin)return; // a flag that was already taken decides the battle
     if(d>=this.MAX){if(ONL.on)this.ask();else{this.lose();return;}}
     if(G.turn==='r'&&turnLeft()!==null)G.turnT=(G.turnT??T)-d;if(G.chooseT!=null&&!G.picked)G.chooseT-=d;},
   // a real opponent: the server knows whose turn it was and for how long
