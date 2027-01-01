@@ -1164,16 +1164,70 @@ function endTurn(){if(RPL.on){RPL.landed();return;}REC.commit();
   if((G.quiet||0)>=QUIET_MAX){quietEnd();return;}if(G.quiet===30)toastGame('No battle for 30 moves: 10 left!');
   const next=G.turn==='r'?'b':'r';if(!anyMoves(next)){gameOver(G.turn);return;}
   G.turn=next;G.turnT=T;G.busy=false;if(ONL.on){ONL.turnAt=Date.now();return;}if(next==='r'&&Math.random()<.08)cpuReply(1);if(next==='b'){G.busy=true;setTimeout(aiMove,700/Math.max(speed,.3));}}
-// Computer levels follow the arena: 0 Earth Peak (easy), 1 Water Lagoon, 2 Fire Volcano, 3 Sky Kingdom
-const AI_LVL={garden:0,earth:0,water:1,fire:2,sky:3};
-// online, when a computer player steps in: easy in the first three online battles, a little harder in the next three, then as always
-const onlineLvl=n=>(n=n||0)<3?0:n<6?1:2;
+// Computer levels: 0 easy … 3, all by simple rules. 4 (Fire Volcano) and 5 (Sky Kingdom) think ahead, see DEEP. Measured with tools/ai/sim.js
+const AI_LVL={garden:0,earth:0,water:1,fire:4,sky:5};
+// online, when a computer player steps in: easy in the first three online battles, a little harder in the next three, then by the arena
+const onlineLvl=n=>(n=n||0)<3?0:n<6?1:THEME==='sky'?5:THEME==='fire'?4:2;
 function aiPool(t){ // what an unknown red piece can still be, from what the computer has seen
   const n={fire:4,water:4,earth:4,flag:1,air:1};for(const q of pieces)if(q.team==='r'&&(q.rev||q.dead||(q.seen&&(G.aiLvl||0)>=1))&&n[q.item]>0)n[q.item]--;
   const U=pieces.filter(q=>q.team==='r'&&!q.dead&&!q.rev&&!q.moved).length||1,ne=n.fire+n.water+n.earth||1;
   const pf=t&&t.moved?0:n.flag/U,pa=t&&t.moved?0:n.air/U,rest=1-pf-pa;
   return{flag:pf,air:pa,fire:rest*n.fire/ne,water:rest*n.water/ne,earth:rest*n.earth/ne};}
-function aiMove(){if(G.over)return;if(TUT.on){TUT.ai();return;}let best=null,bs=-1e9;const L=G.aiLvl||0,RND=[1.5,1,.6,.35][L];
+// DEEP:BEGIN (made from tools/ai/deep.js)
+// The strongest computer player (Sky Kingdom). It never looks at hidden soldiers: it draws boards that fit what it has seen and plays each one a few moves ahead.
+const DEEP={W:400,N:[],D:new Int8Array(1764),T:new Int8Array(9),
+  init(){for(let i=0;i<42;i++){const r=i/7|0,c=i%7,a=[];if(r<5)a.push(i+7);if(r>0)a.push(i-7);if(c<6)a.push(i+1);if(c>0)a.push(i-1);this.N[i]=a;}for(let a=0;a<42;a++)for(let b=0;b<42;b++)this.D[a*42+b]=this.dist(a,b);for(let a=0;a<3;a++)for(let b=0;b<3;b++)this.T[a*3+b]=this.beat(a,b);},
+  dist:(a,b)=>Math.abs((a/7|0)-(b/7|0))+Math.abs(a%7-b%7),
+  // what is known: my own army, and for red only what was shown in battles, what moved, and how many of each are left
+  view(){const K={fire:0,water:1,earth:2,flag:3,air:4},S=[],left=[4,4,4,1,1];
+    for(const q of pieces)if(q.team==='r'&&(q.rev||q.dead||q.seen)){const k=K[q.item];if(left[k]>0)left[k]--;}
+    for(const q of pieces)if(!q.dead){const mine=q.team==='b',kn=mine||q.rev||q.seen;S.push({t:mine?1:0,p:q.r*7+q.c,k:kn?K[q.item]:-1,open:q.rev||q.seen?1:0,mv:q.moved?1:0,q});}
+    return{S,left};},
+  // one possible board
+  deal({S,left}){const L=left.slice(),un=S.filter(s=>s.k<0),W=new Map();const still=un.filter(s=>!s.mv);
+    const pick=(A,w)=>{let x=Math.random()*A.reduce((a,s)=>a+w(s),0);for(const s of A){x-=w(s);if(x<=0)return s;}return A[A.length-1];};
+    if(L[3]&&still.length){W.set(pick(still,s=>s.p>=35?4:1),3);}
+    const s2=still.filter(s=>!W.has(s));if(L[4]&&s2.length)W.set(pick(s2,()=>1),4);
+    const bag=[];for(let k=0;k<3;k++)for(let i=0;i<L[k];i++)bag.push(k);
+    for(const s of un){if(W.has(s))continue;if(!bag.length)W.set(s,Math.random()*3|0);else{const i=Math.random()*bag.length|0;W.set(s,bag[i]);bag.splice(i,1);}}
+    const n=S.length,B=new Int8Array(42).fill(-1),P=new Int8Array(n),K=new Int8Array(n),M=new Int8Array(n),Op=new Int8Array(n);
+    S.forEach((s,i)=>{B[s.p]=i;P[i]=s.p;K[i]=s.k<0?W.get(s):s.k;M[i]=s.t;Op[i]=s.open;});return{n,B,P,K,M,Op};},
+  // 1 = a wins, -1 = b wins, 0 = tie. fire>earth>water>fire
+  beat:(a,b)=>a===b?0:(a===0&&b===2||a===2&&b===1||a===1&&b===0)?1:-1,
+  ev(g){let v=0,mf=-1,rf=-1,mn=0,rn=0;const n=g.n,P=g.P,Kk=g.K,M=g.M,Op=g.Op,D=this.D;for(let i=0;i<n;i++)if(P[i]>=0){if(Kk[i]===3){if(M[i])mf=P[i];else rf=P[i];}else if(Kk[i]<3){if(M[i])mn++;else rn++;}}
+    v=10*(mn-rn)+12*(mn-rn)/(mn+rn+1);let a=99,b=99;
+    for(let i=0;i<n;i++){const p=P[i];if(p<0||Kk[i]>2)continue;
+      if(M[i]){if(Op[i])v-=DC.open;if(rf>=0){const d=D[p*42+rf];if(d<a)a=d;}v+=.12*(p/7|0);}
+      else{if(mf>=0){const d=D[p*42+mf];if(d<b)b=d;}if(!Op[i])continue;v+=DC.open;}
+      if(Op[i])for(let j=0;j<n;j++)if(P[j]>=0&&M[j]!==M[i]&&Kk[j]<3&&this.T[Kk[j]*3+Kk[i]]>0)v+=(M[j]?1:-1)*DC.hunt*(8-D[p*42+P[j]]);} // whoever beats a shown soldier and stands near it
+    if(a<99)v+=DC.flag*(8-a);if(b<4)v-=DC.guard*(4-b);return v;},
+  s(g,d,me,al,be){ // value for the computer
+    g.R=0;if(d<=0)return this.ev(g);let best=me?-1e9:1e9,any=0;
+    for(let pass=0;pass<2;pass++)for(let i=0;i<g.n;i++){const p=g.P[i];if(p<0||g.M[i]!==me||g.K[i]>2)continue;
+      for(const to of this.N[p]){const j=g.B[to];if(j>=0&&g.M[j]===me)continue;if((j>=0)!==(pass===0))continue;any=1;
+        const v=this.go(g,i,to,d,me,al,be);
+        if(me){if(v>best)best=v;if(v>al)al=v;}else{if(v<best)best=v;if(v<be)be=v;}if(al>=be)return best;}}
+    return any?best:me?-this.W:this.W;},
+  go(g,i,to,d,me,al,be){const j=g.B[to],p=g.P[i];
+    if(j<0){g.B[p]=-1;g.B[to]=i;g.P[i]=to;const v=this.s(g,d-1,1-me,al,be);g.B[p]=i;g.B[to]=-1;g.P[i]=p;return v;}
+    const kj=g.K[j],blind=me&&!g.Op[j]&&!g.R&&DC.hon;if(kj===3)return me?blind?this.W*DC.hon+d:this.W+d:-this.W*DC.fear-d;
+    const win=()=>{const o=g.Op[i];g.B[p]=-1;g.B[to]=i;g.P[i]=to;g.P[j]=-1;g.Op[i]=1;const v=this.s(g,d-1,1-me,al,be);g.B[p]=i;g.B[to]=j;g.P[i]=p;g.P[j]=to;g.Op[i]=o;return v;};
+    const lose=()=>{const o=g.Op[j];g.B[p]=-1;g.P[i]=-1;g.Op[j]=1;const v=this.s(g,d-1,1-me,al,be);g.B[p]=i;g.P[i]=p;g.Op[j]=o;return v;};
+    if((!me||blind)&&!g.Op[j]&&kj<3){al=-1e9;be=1e9;return .5*win()+.5*lose();} // red cannot know what I hide
+    if(kj===4)return lose();
+    const w=this.beat(g.K[i],kj);if(w>0)return win();if(w<0)return lose();al=-1e9;be=1e9;return .5*win()+.5*lose();},
+  // my first move is played with the board as drawn; later ones cannot use what I do not know
+  top(g,m,d){return this.go(g,m.i,m.to,d,1,-1e9,1e9);},
+  start(){if(!this.N.length)this.init();const V=this.view(),R=[];V.S.forEach((s,i)=>{if(s.t!==1||s.k>2)return;for(const to of this.N[s.p]){const o=V.S.find(x=>x.p===to);if(o&&o.t===1)continue;const r=to/7|0,c=to%7;if(isDanger(s.q,r,c))continue;R.push({i,to,r,c,q:s.q,v:0});}});return{V,R,n:0};},
+  world(X,d){const g=this.deal(X.V);for(const m of X.R)m.v+=Math.max(-this.W,Math.min(this.W,(g.R=1,this.top(g,m,d))));X.n++;},
+  best(X){let b=null;for(const m of X.R){m.a=m.v/X.n+(Math.random()-.5)*.3;if(!b||m.a>b.a)b=m;}return b;}
+};
+const DC={open:1.5,hunt:.1,flag:1.3,guard:4,fear:1.3,hon:.3};
+// DEEP:END
+// one board at a time, so the picture never stops moving
+function aiDeep(){const X=DEEP.start(),t=G.t0,top=G.aiLvl>=5,N=top?12:8,end=Date.now()+900,ok=()=>SCENE==='game'&&!G.over&&G.t0===t&&!RPL.on&&!ONL.on;if(!X.R.length)return false;
+  const step=()=>{if(!ok())return;const a=Date.now();do DEEP.world(X,top?3:2);while(X.n<N&&Date.now()-a<8);if(X.n<N&&Date.now()<end){setTimeout(step,0);return;}const m=DEEP.best(X);G.turn='b';doMove(m.q,m.r,m.c);};step();return true;}
+function aiMove(){if(G.over)return;if(TUT.on){TUT.ai();return;}if((G.aiLvl||0)>=4&&aiDeep())return;let best=null,bs=-1e9;const L=G.aiLvl||0,RND=[1.5,1,.6,.35][L]||.35;
   const myFlag=pieces.find(q=>q.team==='b'&&!q.dead&&q.item==='flag');
   const near=(a,b,d)=>b&&Math.abs(a.r-b.r)+Math.abs(a.c-b.c)<=d;
   const danger=myFlag&&pieces.some(q=>q.team==='r'&&!q.dead&&near(q,myFlag,2));
@@ -1279,6 +1333,7 @@ window.__dbg={G,go:t=>gameOver(t),get pieces(){return pieces},get battle(){retur
 let SCENE='home';
 const SAVE={emo:[0,1,2,3],emoEq:[0,1,2,3],av:'av_wiz',skin:'wiz',avOwn:[],coins:300,xp:0,spinAt:0,cw:0,arena:0,wins:0,games:0,tr:0,name:'',adAt:0,snd:1,mus:1,vib:1,best:0,onl:0,onw:0};
 const TEST_SLOT=(()=>{try{return new URLSearchParams(location.search).get('slot');}catch(e){return null;}})(); // ?slot=N keeps a separate guest account (testing two players in one browser)
+const SAVE0=JSON.stringify(SAVE);
 try{Object.assign(SAVE,JSON.parse(localStorage.getItem('te_save')||'{}'));}catch(e){}
 function clk(){const n=Date.now(); if(!SAVE.maxSeen||n>SAVE.maxSeen)SAVE.maxSeen=n;return Math.max(n,SAVE.maxSeen);}
 // generic instruments taking (ctx,dest,t,...)
@@ -1479,25 +1534,26 @@ function badName(n){const M={0:'o',1:'i',3:'e',4:'a',5:'s',7:'t',8:'b','@':'a','
   return /fuck|bitch|cunt|nigg|fagg|whore|slut|penis|vagina|dildo|porn|molest|pedoph|neonazi|hitler|holocaust|terroris|killyourself|suicide|asshole|bastard|jizz|blowjob|handjob|motherf|retard|tranny|sharmuta|kusemek|kusomo|benzona|manyak|kahba|pendejo|maricon|pidor|blyat|scheisse|arschloch|hurensohn|putain|salope|connard|bullshit|pussy/.test(w)
     ||/fuck|bitch|cunt|fagot|whore|slut|penis|vagina|dildo|porn|motherf|retard|hitler|kusemek/.test(s)||/^(ass|cock|dick|cum|sex|tits|anal|rape|kys|admin|moderator|support|royolodev|google|staff)[a-z]?$/.test(w)
     ||/^(shit(ty|head|face)?|fuk|fuku|niga|niger|nazi|isis|wank|wanker|rapist|zona|puta|puto|verga|suka|spic|chink|kike|encule|khuy)$/.test(s);}
-function dlg(id,title,body,btns){if(document.getElementById(id))return null;const wrap=document.createElement('div');wrap.id=id;
+function dlg(id,title,body,btns,sm){if(document.getElementById(id))return null;const wrap=document.createElement('div');wrap.id=id;
   Object.assign(wrap.style,{position:'fixed',inset:'0',background:'rgba(20,6,40,.7)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:20});
   const C={red:['#ff7a7a,#c81a1a','#5a0000'],gray:['#9a8ab8,#5a4a78','#1a0640'],blue:['#5cc0ff,#2a72e8','#102a70'],green:['#8ce05a,#3aa01e','#123a06']};
-  wrap.innerHTML=`<div style="width:min(86vw,360px);background:linear-gradient(#6a32c8,#3a1a86);border:3px solid #d8b8ff;border-radius:24px;padding:22px 20px 18px;box-shadow:0 12px 30px rgba(0,0,0,.5);text-align:center;font-family:'Lilita One',Arial">
-   <div data-t style="color:#ffe066;font-size:26px;text-shadow:0 2px 0 #1a0640;margin-bottom:8px;overflow-wrap:anywhere"></div><div data-b style="color:#e8dcff;font-size:16px;line-height:1.45"></div>
-   ${btns.map((b,i)=>`<button data-i="${i}" style="width:100%;font:20px 'Lilita One',Arial;padding:12px;border-radius:16px;border:3px solid ${C[b.c][1]};background:linear-gradient(${C[b.c][0]});color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);margin-top:10px">${b.t}</button>`).join('')}</div>`;
+  wrap.innerHTML=`<div style="width:min(${sm?'80vw,300px':'86vw,360px'});background:linear-gradient(#6a32c8,#3a1a86);border:${sm?'2px solid rgba(216,184,255,.75)':'3px solid #d8b8ff'};border-radius:24px;padding:${sm?'18px 18px 16px':'22px 20px 18px'};box-shadow:0 12px 30px rgba(0,0,0,.5);text-align:center;font-family:'Lilita One',Arial">
+   <div data-t style="color:#ffe066;font-size:${sm?21:26}px;text-shadow:0 2px 0 #1a0640;margin-bottom:8px;overflow-wrap:anywhere"></div><div data-b style="color:#e8dcff;font-size:${sm?14:16}px;line-height:1.45"></div>${sm?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">':''}
+   ${btns.map((b,i)=>sm?`<button data-i="${i}" style="flex:1 1 40%;font:15px 'Lilita One',Arial;padding:10px 6px;border-radius:12px;border:0;background:${b.c==='gray'?'rgba(255,255,255,.14)':`linear-gradient(${C[b.c][0]})`};color:#fff">${b.t}</button>`:`<button data-i="${i}" style="width:100%;font:20px 'Lilita One',Arial;padding:12px;border-radius:16px;border:3px solid ${C[b.c][1]};background:linear-gradient(${C[b.c][0]});color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);margin-top:10px">${b.t}</button>`).join('')}${sm?'</div>':''}</div>`;
   const T0=wrap.querySelector('[data-t]'),B0=wrap.querySelector('[data-b]');T0.textContent=title;for(const l of [].concat(body)){const d=document.createElement('div');d.style.marginTop='4px';d.textContent=l;B0.appendChild(d);}
   document.body.appendChild(wrap);const close=()=>wrap.remove(),bs=wrap.querySelectorAll('button');btns.forEach((b,i)=>bs[i].onclick=()=>{sfx('click');if(b.f)b.f({close,set:(ti,bo)=>{if(ti)T0.textContent=ti;if(bo)B0.textContent=bo;},bs});else close();});
   wrap.addEventListener('pointerdown',e=>{if(e.target===wrap&&!wrap.lock)close();});return wrap;}
 // a small bar at the top: nothing is covered or darkened and the game goes on under it. o: {t, b, skin, go, f, no}. ✕ or a swipe up = no
 // a real player: their real numbers, report and block
-function playerDlg(p){if(!p||!p.u)return;const say=t=>{if(SCENE==='home')toast(t);else toastGame(t);},hide=()=>{for(const k in RANKS)delete RANKS[k];};
+function playerDlg(p,now){if(!p||!p.u)return;const say=t=>{if(SCENE==='home')toast(t);else toastGame(t);},hide=()=>{for(const k in RANKS)delete RANKS[k];};
   const L=[`Level ${p.lv||1} · ${(p.t||0).toLocaleString('en-US')} trophies`];if(p.g!=null)L.push(`${p.g} game${p.g===1?'':'s'} played`);
-  const rep=why=>d=>{d.close();ONL.rpc('report_player',{who:p.u,why}).then(()=>say('Thanks, we will check it'),()=>say('Could not send, try again'));};
+  const rep=why=>d=>{d.close();ONL.rpc('report_player',{who:p.u,why}).then(()=>say('Thanks, your report was sent'),()=>say('Could not send, try again'));};
   // Google Play wants a way to report and block wherever players see names that others wrote: kept, but only as a small line
-  const w=dlg('playerModal',p.n,L,[{t:'CLOSE',c:'gray'}]);if(!w)return;const a=document.createElement('div');a.textContent='Report or block';a.dataset.more=1;
-  a.style.cssText='margin:12px auto 0;padding:8px;font-size:14px;color:#c8b4ee;text-decoration:underline;cursor:pointer;width:max-content';w.firstElementChild.appendChild(a);
-  a.onclick=()=>{w.remove();dlg('playerModal',p.n,'Report a bad name or cheating, or block this player so you never meet again.',[{t:'REPORT NAME',c:'blue',f:rep('name')},{t:'REPORT CHEATING',c:'blue',f:rep('cheating')},
-    {t:'BLOCK PLAYER',c:'red',f:d=>{d.close();ONL.rpc('block_player',{who:p.u}).then(()=>{(ONL.blocked=ONL.blocked||{})[p.u]=1;hide();say('Blocked: you will not meet again');},()=>say('Could not block, try again'));}},{t:'CLOSE',c:'gray'}]);};}
+  const more=()=>dlg('playerModal','Report '+p.n,'What is wrong? A blocked player never meets you again.',[{t:'BAD NAME',c:'blue',f:rep('name')},{t:'CHEATING',c:'blue',f:rep('cheating')},
+    {t:'BLOCK',c:'red',f:d=>{d.close();ONL.rpc('block_player',{who:p.u}).then(()=>{(ONL.blocked=ONL.blocked||{})[p.u]=1;hide();say('Blocked: you will not meet again');},()=>say('Could not block, try again'));}},{t:'CLOSE',c:'gray'}],1);
+  if(now){more();return;}const w=dlg('playerModal',p.n,L,[{t:'CLOSE',c:'gray'}],1);if(!w)return;const a=document.createElement('div');a.textContent='Report or block';a.dataset.more=1;
+  a.style.cssText='margin:10px auto 0;padding:6px;font-size:13px;color:#c8b4ee;cursor:pointer;width:max-content';w.firstElementChild.appendChild(a);
+  a.onclick=()=>{w.remove();more();};}
 // the opponent's card during a match
 function oppDlg(){if(ONL.on&&ONL.oppId){const o=ONL.opp||{};playerDlg({u:ONL.oppId,n:G.oppName||'Opponent',t:o.tr||0,lv:o.lv,g:o.g,wr:o.g?Math.round(100*o.w/o.g):0});return;}}
 // delete my account, only mine, for good
@@ -1579,10 +1635,8 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
     inp.addEventListener('keydown',e=>{if(e.key==='Enter')b0.click();});
     const go=d=>{const v=inp.value.replace(/\D/g,'');if(v.length!==8){er.textContent='The number has 8 digits';return;}d.bs[0].disabled=true;d.bs[0].textContent='ADDING…';
       this.add(v,(e,n)=>{d.bs[0].disabled=false;d.bs[0].textContent='ADD';if(e){er.textContent=e;return;}d.close();HOME.panel=null;if(SCENE==='home'&&!HOME.mm)goTab(TABS.indexOf('friends'));toast(`${n} is now your friend!`);sfx('coins');});};},
-  card(f){const st=f.s==='on'?'Online':f.s==='match'?'In a match':'Last seen: '+this.ago(f.ago),B=[];if(f.s==='match'&&this.watch)B.push({t:'WATCH LIVE',c:'blue',f:d=>{d.close();LIVE.open(f);}});if(f.s==='on')B.push({t:'INVITE TO PLAY',c:'green',f:d=>{d.close();this.invite(f);}});
-    B.push({t:'REMOVE FRIEND',c:'red',f:d=>{const b=d.bs[B.length-2];if(!b.dataset.sure){b.dataset.sure=1;b.textContent='SURE? REMOVE';return;}d.close();ONL.rpc('remove_friend',{who:f.u}).then(()=>{toast('Removed');this.load();},()=>toast('Could not remove, try again'));}},{t:'CLOSE',c:'gray'});
-    const w=dlg('playerModal',f.n,[st,`Level ${f.lv||1} · ${(f.t||0).toLocaleString('en-US')} trophies`],B);if(!w)return;const a=document.createElement('div');a.textContent='Report or block';a.style.cssText='margin:12px auto 0;padding:8px;font-size:14px;color:#c8b4ee;text-decoration:underline;cursor:pointer;width:max-content';w.firstElementChild.appendChild(a);
-    a.onclick=()=>{w.remove();playerDlg({u:f.u,n:f.n,t:f.t,lv:f.lv});};},
+  card(f){sfx('click');REC.look(f.u);HOME.panel={type:'opp',t0:T,f,p:{u:f.u,n:f.n,t:f.t,lv:f.lv,skin:f.skin,w:f.w},back:{type:'friends',t0:T-1e4}};},
+  remove(f){dlg('playerModal','Remove '+f.n+'?','You can be friends again with a new request.',[{t:'KEEP',c:'gray'},{t:'REMOVE',c:'red',f:d=>{d.close();ONL.rpc('remove_friend',{who:f.u}).then(()=>{toast('Removed');HOME.panel=null;goTab(TABS.indexOf('friends'));this.load();},()=>toast('Could not remove, try again'));}}],1);},
   share(){const text=`Be my friend in Tiny Elementals! My number: ${this.codeTxt()}`;shareRoom2(text,this.link());},
   open(b){const id=b.id;if(id==='quick'){if(NET.bad){NET.show();return;}startRoom(1);}else if(id==='add'){HOME.panel={type:'addfr',t0:T};if(!this.code)this.load();QR.lib();}},
 };
@@ -1657,7 +1711,9 @@ const REC={cur:null,ev:null,busy:0,
   // an update was missed and the board was put where the server says
   snap(){if(this.on()&&this.cur){this.ev=null;this.cur.e.push({s:pieces.filter(p=>!p.dead).map(p=>[this.id(p),p.r,p.c,ICH[p.item]||'?',p.rev?1:0])});this.keep();}},
   // x: 'l' = I left, 'o' = the opponent left
-  end(w,x){const c=this.cur;this.cur=null;this.ev=null;if(RPL.on)return;try{localStorage.removeItem(this.key+'_live');}catch(e){}if(!c)return;c.w=w;if(x)c.x=x;if(c.m&&c.e.some(e=>e.s))c.pend=1;this.add(c);},
+  end(w,x){const c=this.cur;this.cur=null;this.ev=null;if(RPL.on)return;try{localStorage.removeItem(this.key+'_live');}catch(e){}if(!c)return;c.w=w;if(x)c.x=x;if(c.m&&c.e.some(e=>e.s))c.pend=1;this.add(c);
+    // an online battle against a computer player: the moves go to the server for 30 days, so the computer can be made better (migrate_031)
+    if(V4&&c.on===1&&!c.m&&c.e.length>3&&WAL.on())ONL.rpc('log_cpu',{rec:{th:c.th,w,x,al:G.aiLvl,s:Math.round((Date.now()-c.at)/1000),p:c.p,e:c.e}}).catch(()=>{});},
   add(c){if(c.e.length<2)return;this.store([c,...this.list()]);},
   store(L){L=L.slice(0,RPL_MAX);while(L.length){try{localStorage.setItem(this.key,JSON.stringify(L));break;}catch(e){L.pop();}}},
   // the game was closed in the middle of a match: it goes to the list, and the server tells how it went on
@@ -1823,17 +1879,20 @@ function drawLog(P,w){const per=Math.max(3,Math.min(7,Math.floor((H2-350)/LOG_R)
     else outlined('The last 20 battles are kept for 30 days on this phone',0,h/2-26,LF(15),'#c8b4ee','#1a0640',3);}
   ctx.restore();}
 // the opponent of a past battle: numbers, a friend request, report or block
-function drawOpp(P,w){const m=P.m,o=P.p?{...P.p,...(REC.who[P.p.u]||{}),u:P.p.u}:REC.opp(m),me=o.u?REC.list().filter(c=>c.ou===o.u&&!c.pend):[],h=m?690:626,y=panelFrame(m?'OPPONENT':'PLAYER',w,h),cw=w-60;P.acts=[];ctx.save();ctx.translate(W/2,y);const btn=(id,by,bh,lb,c,f)=>{chunky({x:0,y:by,w:cw,h:bh},lb,null,c);btnBox(id,W/2,y+by,cw,bh);P.acts.push({id,f});};
-  ctx.save();ctx.translate(0,-h/2+136);ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.arc(0,0,66,0,7);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();drawAv(null,58,false,o.skin);ctx.restore();outlined(o.n,0,-h/2+246,LF(o.n.length>12?30:36),'#fff','#1a0640',7);
-  const S=[['u_trophy','Trophies',o.t],['u_battle','Wins',o.w],...(o.w==null&&o.g!=null?[['flag','Games',o.g]]:[]),[null,'Level',o.lv]].filter(z=>z[2]!=null),bw=(cw-(S.length-1)*10)/S.length;S.forEach(([ic,t,v],i)=>{const x=-cw/2+i*(bw+10),c=x+bw/2,yy=-h/2+272;card(x,yy,bw,112);if(ic==='flag')questIcon('flag',c,yy+28,20);else if(ic)sprite(ic,c,yy+28,36);else{ctx.save();ctx.translate(c,yy+28);ctx.scale(.9,.9);ctx.fillStyle='#ffd23a';ctx.strokeStyle='#7a3400';ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?8:19;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q);}ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
+function drawOpp(P,w){const m=P.m,F=P.f&&((FRS.list||[]).find(x=>x.u===P.f.u)||P.f),o=P.p?{...P.p,...(REC.who[P.p.u]||{}),u:P.p.u}:REC.opp(m),me=o.u?REC.list().filter(c=>c.ou===o.u&&!c.pend):[],on=F&&F.s==='on',mt=F&&F.s==='match'&&FRS.watch,h=m?690:F?on||mt?640:572:626,y=panelFrame(m?'OPPONENT':F?'FRIEND':'PLAYER',w,h),cw=w-60;P.acts=[];ctx.save();ctx.translate(W/2,y);const btn=(id,by,bh,lb,c,f)=>{chunky({x:0,y:by,w:cw,h:bh},lb,null,c);btnBox(id,W/2,y+by,cw,bh);P.acts.push({id,f});};
+  ctx.save();ctx.translate(0,-h/2+136);ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.arc(0,0,66,0,7);ctx.fill();ctx.fillStyle='#5a2aa8';ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();drawAv(null,58,false,o.skin);ctx.restore();outlined(o.n,0,-h/2+(F?236:246),LF(o.n.length>12?30:36),'#fff','#1a0640',7);
+  if(F){const t=F.s==='on'?'Online':F.s==='match'?'In a match':'Last seen '+FRS.ago(F.ago),c=F.s==='on'?'#7ae05a':F.s==='match'?'#5cc0ff':'#a898c8';ctx.font=LF(16);const tw=ctx.measureText(t).width;ctx.fillStyle=c;ctx.beginPath();ctx.arc(-tw/2-8,-h/2+255,6,0,7);ctx.fill();outlined(t,8,-h/2+261,LF(16),F.s==='on'||F.s==='match'?c:'#d8c8ff','#1a0640',3);}
+  const S=[['u_trophy','Trophies',o.t],['u_battle','Wins',o.w],...(o.w==null&&o.g!=null?[['flag','Games',o.g]]:[]),[null,'Level',o.lv]].filter(z=>z[2]!=null),bw=(cw-(S.length-1)*10)/S.length;S.forEach(([ic,t,v],i)=>{const x=-cw/2+i*(bw+10),c=x+bw/2,yy=-h/2+(F?280:272);card(x,yy,bw,112);if(ic==='flag')questIcon('flag',c,yy+28,20);else if(ic)sprite(ic,c,yy+28,36);else{ctx.save();ctx.translate(c,yy+28);ctx.scale(.9,.9);ctx.fillStyle='#ffd23a';ctx.strokeStyle='#7a3400';ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?8:19;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q);}ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();}
     outlined((v|0).toLocaleString('en-US'),c,yy+75,LF(28),'#ffe066','#1a0640',5);outlined(t,c,yy+99,LF(16),'#d8c8ff','#1a0640',3);});
   // the best arena he can play in, and how our battles ended
-  {const A=o.lv==null&&m&&ARENAS.find(a=>a.theme===m.th)||[...ARENAS].reverse().find(a=>(o.lv||1)>=a.lvl)||ARENAS[0],yy=-h/2+394,won=me.filter(c=>c.w==='r').length,lost=me.filter(c=>c.w==='b').length,two=me.length>0,bw=two?(cw-10)/2:cw,c1=two?-cw/4-2.5:0;card(-cw/2,yy,bw,76);sprite(A.isl,c1-bw/2+42,yy+38,64);outlined('Best arena',c1-bw/2+82,yy+30,LF(15),'#d8c8ff','#1a0640',3,'left');outlined(A.name,c1-bw/2+82,yy+56,LF(two?18:23),'#fff','#1a0640',4,'left');
+  {const A=o.lv==null&&m&&ARENAS.find(a=>a.theme===m.th)||[...ARENAS].reverse().find(a=>(o.lv||1)>=a.lvl)||ARENAS[0],yy=-h/2+(F?402:394),won=me.filter(c=>c.w==='r').length,lost=me.filter(c=>c.w==='b').length,two=me.length>0,bw=two?(cw-10)/2:cw,c1=two?-cw/4-2.5:0;card(-cw/2,yy,bw,76);sprite(A.isl,c1-bw/2+42,yy+38,64);outlined('Best arena',c1-bw/2+82,yy+30,LF(15),'#d8c8ff','#1a0640',3,'left');outlined(A.name,c1-bw/2+82,yy+56,LF(two?18:23),'#fff','#1a0640',4,'left');
     if(two){card(cw/2-bw,yy,bw,76);const c=cw/2-bw/2;outlined('You vs '+(o.n.length>9?o.n.slice(0,8)+'…':o.n),c,yy+28,LF(15),'#d8c8ff','#1a0640',3);outlined(`${won} - ${lost}`,c,yy+60,LF(28),won>=lost?'#9cf08a':'#ff9a9a','#1a0640',5);}}
   if(m)btn('see',h/2-160,60,'WATCH THE BATTLE',FG.blue,()=>RPL.open(m));
+  if(F){if(on)btn('inv',h/2-98,54,'INVITE TO PLAY',FG.green,()=>{HOME.panel=null;goTab(TABS.indexOf('friends'));FRS.invite(F);});else if(mt)btn('live',h/2-98,54,'WATCH LIVE',FG.blue,()=>LIVE.open(F));
+    const q=(id,x,t,f)=>{outlined(t,x,h/2-28,LF(17),'#c8b4ee','#1a0640',3);btnBox(id,W/2+x,y+h/2-33,cw/2-12,44);P.acts.push({id,f});};q('rm',-cw/4,'Remove friend',()=>FRS.remove(F));q('rep',cw/4,'Report or block',()=>playerDlg({u:o.u,n:o.n},1));ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(-1,h/2-44,2,22);ctx.restore();return;}
   if(o.u&&FRS.is(o.u))outlined('You are friends',0,h/2-76,LF(22),'#9cf08a','#1a0640',4);else if(o.u&&FRS.sent[o.u])outlined('Friend request sent',0,h/2-76,LF(22),'#9cf08a','#1a0640',4);
   else if(o.u&&!o.no&&FR_ON&&(m?FRS.asks:FRS.any))btn('ask',h/2-82,60,'ADD FRIEND',FG.green,()=>FRS.ask(o.u,o.n));else if(!o.u&&m&&m.m)outlined('Loading…',0,h/2-76,LF(20),'#d8c8ff','#1a0640',3);else if(o.no)outlined('Not taking friend requests',0,h/2-76,LF(18),'#d8c8ff','#1a0640',3);
-  if(o.u){outlined('Report or block',0,h/2-20,LF(16),'#c8b4ee','#1a0640',3);btnBox('rep',W/2,y+h/2-24,200,36);P.acts.push({id:'rep',f:()=>playerDlg({u:o.u,n:o.n,t:o.t,lv:o.lv})});}ctx.restore();}
+  if(o.u){outlined('Report or block',0,h/2-20,LF(16),'#c8b4ee','#1a0640',3);btnBox('rep',W/2,y+h/2-24,200,36);P.acts.push({id:'rep',f:()=>playerDlg({u:o.u,n:o.n},1)});}ctx.restore();}
 setTimeout(()=>REC.boot(),0);
 // ---------- version 4 (hidden until TE.v4): play the same opponent again, a picture of the win to share, the store's own rating window ----------
 const V4=PLAT!=='poki'&&!!TE.v4,plug=n=>PLAT==='android'&&window.Capacitor&&Capacitor.isPluginAvailable&&Capacitor.isPluginAvailable(n)?Capacitor.Plugins[n]:null;
@@ -2309,12 +2368,21 @@ const AUTH={user:null,busy:false,syncing:false,sb:null,tm:0,
     // this Google account already has a game: switch to it instead of linking the guest
     if(res.error&&link&&/already/i.test((res.error.code||'')+' '+res.error.message))res=await sb.auth.signInWithIdToken(cred());
     if(res.error){console.warn('sign-in',res.error.message);return false;}this.setUser(res.data&&res.data.user);if(this.user&&link)toast('Signed in as '+(this.user.name||''));return true;},
-  async signOut(){try{const sb=await this.lib();await sb.auth.signOut();}catch(e){}this.user=null;toast('Signed out');},
-  async pull(){try{const sb=await this.lib();const {data}=await sb.from('saves').select('data,updated_at').eq('user_id',this.user.id).maybeSingle();
-      const r=data&&data.data;if(r&&((r.xp||0)>(SAVE.xp||0)||((r.xp||0)===(SAVE.xp||0)&&(r.games||0)>(SAVE.games||0)))){Object.assign(SAVE,r);try{localStorage.setItem('te_save',JSON.stringify(SAVE));}catch(e){}toast('Progress loaded from cloud');}
-      else this.push();if(!this.user.anon)toast('Signed in as '+(this.user.name||''));}catch(e){}WAL.refresh();},
-  queue(){if(!this.user||!this.sb)return;clearTimeout(this.tm);this.tm=setTimeout(()=>this.push(),4000);},
-  async push(){if(!this.user)return;this.syncing=true;try{await this.sb.from('saves').upsert({user_id:this.user.id,data:SAVE,updated_at:new Date().toISOString()});}catch(e){}this.syncing=false;}};
+  // every account has its own game on this phone. SAVE.own = whose game is open now, SAVE.oa = that one is a guest
+  signOut(){dlg('outModal','Sign out?',['Your game stays safe in your Google account.','Sign in again to get it back.'],[{t:'SIGN OUT',c:'blue',f:d=>{d.bs[0].disabled=true;d.bs[0].textContent='SAVING…';this.leave().then(ok=>{if(!ok)d.close();});}},{t:'STAY',c:'gray'}],1);},
+  async leave(){if(this.busy)return;this.busy=true;clearTimeout(this.tm);if(!await this.push()){this.busy=false;toast('No connection, try again');return false;}
+    try{const sb=await this.lib();await sb.auth.signOut({scope:'local'});}catch(e){}this.user=null;this.fresh(null,null);return true;},
+  // put the game of another account (r = its saved game) on this phone and start again. Only sound settings stay
+  fresh(id,r){const old=SAVE.own,o=Object.assign(JSON.parse(SAVE0),{snd:SAVE.snd,mus:SAVE.mus,vib:SAVE.vib,tut:1,nmOk:1,name:'Guest-'+(1000+Math.floor(Math.random()*9000))},r||{});if(id)o.own=id;else delete o.own;o.oa=0;if(!id)delete o.oa;
+    clearTimeout(this.tm);SAVE.gone=1;try{const L=localStorage,k=REC.key;L.removeItem(k+'_live');if(old&&L.getItem(k))L.setItem(k+'@'+old,L.getItem(k));L.removeItem(k);if(id&&L.getItem(k+'@'+id)){L.setItem(k,L.getItem(k+'@'+id));L.removeItem(k+'@'+id);}L.removeItem('te_gen');L.setItem('te_save',JSON.stringify(o));}catch(e){}location.reload();},
+  // the game on this phone belongs to another signed-in account
+  other(){return !!(this.user&&SAVE.own&&SAVE.own!==this.user.id&&!SAVE.oa);},
+  async pull(){const u=this.user;try{const sb=await this.lib();const {data,error}=await sb.from('saves').select('data,updated_at').eq('user_id',u.id).maybeSingle();if(this.user!==u&&(!this.user||this.user.id!==u.id))return;
+      if(error)throw error;const r=data&&data.data;if(this.other()){this.fresh(u.id,r);return;}
+      const up=r&&((r.xp||0)>(SAVE.xp||0)||((r.xp||0)===(SAVE.xp||0)&&(r.games||0)>(SAVE.games||0)));if(up)Object.assign(SAVE,r);SAVE.own=u.id;SAVE.oa=u.anon?1:0;try{if(!SAVE.gone)localStorage.setItem('te_save',JSON.stringify(SAVE));}catch(e){}if(up)toast('Progress loaded from cloud');
+      else this.push();if(!u.anon)toast('Signed in as '+(u.name||''));}catch(e){if(this.other()){clearTimeout(this.pt);this.pt=setTimeout(()=>{if(this.user)this.pull();},4000);return;}}WAL.refresh();},
+  queue(){if(!this.user||!this.sb||this.other())return;clearTimeout(this.tm);this.tm=setTimeout(()=>this.push(),4000);},
+  async push(){if(!this.user||this.other()||SAVE.gone)return false;this.syncing=true;let ok=false;try{const {error}=await this.sb.from('saves').upsert({user_id:this.user.id,data:SAVE,updated_at:new Date().toISOString()});ok=!error;}catch(e){}this.syncing=false;return ok;}};
 setTimeout(()=>AUTH.init(),300);setTimeout(()=>WAL.boot(),1200);
 // Android app: an invite link opens com.royolodev.tinyelementals://room/CODE
 setTimeout(()=>ADM.init(),1500);
@@ -2356,7 +2424,7 @@ const WAL={ok:false,dead:false,
   on(){return PLAT!=='poki'&&AUTH.cfg()&&!this.dead;},
   // at start: if the server can't be reached at all, this session keeps coins locally (they are replaced by the server balance next time)
   async boot(){if(!this.on())return;try{await this.ensure();}catch(e){if(!AUTH.saved())this.dead=true;}},
-  async ensure(){await AUTH.lib();await AUTH.guest();
+  async ensure(){await AUTH.lib();await AUTH.guest();if(AUTH.other())throw new Error('another account');
     if(!this.ok){const w=SAVE.walImp?await ONL.rpc('my_wallet',{}):await ONL.rpc('import_coins',{n:SAVE.coins|0,st:SAVE.cw|0});SAVE.walImp=1;this.ok=true;this.set(w);if(SAVE.gsy!==AUTH.user.id){try{this.set(await ONL.rpc('sync_games',{n:SAVE.games|0}));SAVE.gsy=AUTH.user.id;save();}catch(e){}}this.syncProfile();}},
   set(w){if(w&&typeof w.coins==='number'){SAVE.coins=w.coins;if(typeof w.stars==='number')SAVE.cw=w.stars;if(typeof w.trophies==='number')SAVE.tr=w.trophies;if(typeof w.games==='number')SAVE.sg={g:w.games,o:w.onw|0};save();}},
   // name, look and level shown to others in the ranks
