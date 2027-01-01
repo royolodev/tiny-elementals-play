@@ -1523,8 +1523,11 @@ function editName(first){if(document.getElementById('nameModal'))return;const wr
 const NAMES=['Lucas_07','Sofia.M','Kenji','Amara','Mateo22','Emma_R','NoahP','Aiko','Liam.B','Chloe','Arjun','Yuki_9','Diego','Hana_S','Oliver','Zara','FelixK','Mia.L','Omar_A','Leila','Ivan','Elena99','Kai','Nina','Tom_H','Sara','BenJ','Lina','Hugo','Maya','Lars','Ingrid','Pablo','Lucia_R','Jonas','Emre','Aylin','Dmitri','Anya','Tariq','Nour','Wei','Mei_L','Minho','Jiwoo','Rafael','Bianca','Thiago','Ana_C','Kofi','Zuri','Ethan','Ava_M','Jack','Grace','Luca','Giulia','Noa_22','Itay.K','Lior77','Yael','Arthur','Camille','Lea','Mohammed','Fatima','Hiro','Sakura','Mateus','Valentina','Sven','Freya','Aleks','Marta','Pedro','Ines','Rohan','Priya','Kaito','Yuna'].map(n=>Math.random()<.35?n+(10+Math.floor(Math.random()*89)):n);
 // who plays when nobody is free: the server keeps a steady name and a true record for each (migrate_022). Without an answer: a name only
 const BOTS={p:null,async pick(){this.p=null;if(!WAL.on())return;const k=this.k=(this.k||0)+1;try{const b=await ONL.rpc('pick_bot',{});if(b&&b.n&&k===this.k)this.p=b;}catch(e){}},
-  // wins and level of a computer player are its true record. Until it has enough real battles to fit its trophies (at most 40 a win) they are not shown at all
-  fits:b=>b.w*40>=b.t,w(b){return this.fits(b)?b.w:null;},lvl(b){return this.fits(b)?this.lv(b):null;},
+  // wins and level a player with such trophies would have, about one win for 22-30 trophies (owner's decision 1.1.2027). Always the same for the same name, and they grow with the trophies.
+  // Never less than the real record, and the level always fits the arena where we meet
+  h:b=>[...b.n||''].reduce((a,c)=>(a*31+c.charCodeAt(0))%997,7),
+  w(b){return Math.max(b.w|0,Math.round((b.t|0)/(22+this.h(b)%9)));},
+  lvl(b){const w=this.w(b),A=ARENAS.find(a=>a.theme===THEME);return Math.max(this.lv({w,g:Math.max(b.g|0,Math.round(w*(1.6+this.h(b)%5/10)))}),A?A.lvl+this.h(b)%2:1);},
   take(){const b=this.p;this.p=null;return b;},lv:b=>lvlOf(b.w*40+Math.max(0,b.g-b.w)*15).l};
 const HOME={toast:null,mm:null,slide:0,coinFx:[],shown:0,press:null};
 let STAKE=null;
