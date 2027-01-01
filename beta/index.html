@@ -1406,6 +1406,8 @@ function save(){if(SAVE.gone)return;try{localStorage.setItem('te_save',JSON.stri
 let _lastLv=0;function checkLevel(){if(!HOME.newEmo)arenaEmoCheck();const l=lvlOf(SAVE.xp).l;if(_lastLv&&l>_lastLv){for(let k=_lastLv+1;k<=l;k++){const v=Math.min(300,25*k);if(WAL.on()){WAL.call('claim_level',{lv:k}).then(w=>{if(w.v){giveCoins(w.v,OX+120,homeY.top()+34,1);toast(`Level ${k}! +${w.v} coins`);}});}else{giveCoins(v,OX+120,homeY.top()+34);toast(`Level ${k}! +${v} coins`);}}}_lastLv=l;}
 const lvlOf=xp=>{let l=1,need=100,x=xp;while(x>=need){x-=need;l++;need=100+(l-1)*50;}return{l,x,need};};
 // all arenas free for now (testing)
+// trophies for a win, by the coins paid to enter; a loss takes half (the server decides: entry_trophies in migrate_026)
+const entryTr=e=>e>=10000?40:e>=2500?30:e>=500?20:10;
 const ARENAS=[
   {name:'Earth Peak',el:'earth',isl:'u_isl_earth',iw:380,iy:0,theme:'earth',entry:100,prize:180,lvl:1,col:['#9ade5a','#5a9e2e']},
   {name:'Water Lagoon',el:'water',isl:'u_isl_water',iw:400,iy:0,theme:'water',entry:500,prize:900,lvl:4,col:['#5ae0ea','#2a8ad0']},
@@ -2597,7 +2599,7 @@ function drawBattlePage(lv,ty,ny,A){
    ctx.restore();
    arenaTitle(A,W/2,b.y-196);
    chevron(HB.left,-1,SAVE.arena===0);chevron(HB.right,1,SAVE.arena===ARENAS.length-1);
-   {const py=b.y+206;ctx.save();ctx.fillStyle='rgba(40,12,70,.75)';ctx.strokeStyle='#ffd23a';ctx.lineWidth=2;rrect(W/2-96,py-17,192,34,17);ctx.fill();ctx.stroke();ctx.restore();outlined('WIN',W/2-58,py+7,'18px "Lilita One",Arial','#ffe066','#2a0a50',4);coin(W/2-18,py,12);outlined(A.prize.toLocaleString('en-US'),W/2+2,py+8,'21px "Lilita One",Arial','#fff','#2a0a50',4,'left');}
+   {const py=b.y+206;ctx.save();ctx.fillStyle='rgba(40,12,70,.75)';ctx.strokeStyle='#ffd23a';ctx.lineWidth=2;const f21='21px "Lilita One",Arial',c=A.prize.toLocaleString('en-US'),e='+'+entryTr(A.entry);ctx.font=f21;const wc=ctx.measureText(c).width,we=ctx.measureText(e).width,w=18+40+12+26+wc+18+28+we+18;let x=W/2-w/2;rrect(x,py-17,w,34,17);ctx.fill();ctx.stroke();ctx.restore();x+=18;outlined('WIN',x+20,py+7,'18px "Lilita One",Arial','#ffe066','#2a0a50',4);x+=52;coin(x+12,py,12);x+=28;outlined(c,x,py+8,f21,'#fff','#2a0a50',4,'left');x+=wc+16;sprite('u_trophy',x+13,py,26);x+=30;outlined(e,x,py+8,f21,'#fff','#2a0a50',4,'left');}
    for(let i=0;i<ARENAS.length;i++){ctx.fillStyle=i===SAVE.arena?'#ffd23a':'rgba(255,255,255,.45)';ctx.strokeStyle='rgba(58,20,80,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2-27+i*18,b.y+178,i===SAVE.arena?7:5,0,7);ctx.fill();ctx.stroke();}}
   // --- chest (left) and wheel (right) resting on clouds
   {HOME.hc=(HOME.hc||0)+((HOME.hov==='chest'?1:0)-(HOME.hc||0))*.2;HOME.hw=(HOME.hw||0)+((HOME.hov==='wheel'?1:0)-(HOME.hw||0))*.2;
@@ -2826,7 +2828,7 @@ function myAlive(){return pieces.filter(p=>p.team==='r'&&!p.dead&&p.item!=='flag
 // winning without losing a soldier counts against a friend too (the server pays it once per player). A win because he never came does not count
 function settleMatch(win){if(win&&G.hit&&myAlive()>=12)achBump('clean12');if(STAKE&&STAKE.friendly){quest('play');SAVE.games++;save();return;}walFinish(win?'w':'l');quest('play');if(win){quest('win');if(STAKE&&STAKE.el)quest('ar_'+STAKE.el);if(myAlive()>=10)quest('clean');}SAVE.games++;SAVE.since=SAVE.since||Date.now();{const on=!!(STAKE&&STAKE.online),d=Math.max(5,Math.min(3600,Math.round((Date.now()-(G.t0||Date.now()))/1000)));SAVE.dur=(SAVE.dur||0)+d;(SAVE.rec=SAVE.rec||[]).unshift({w:win?1:0,o:G.oppName||'Computer',ar:THEME,d,xp:win?(on?40:20):(on?15:8),on:on?1:0});SAVE.rec.length=Math.min(SAVE.rec.length,10);}
   SAVE.cw=Math.min(6,(SAVE.cw||0)+2);if(win)SAVE.wins++;SAVE.stk=win?(SAVE.stk||0)+1:0;SAVE.bstk=Math.max(SAVE.bstk||0,SAVE.stk);SAVE.xp+=win?(STAKE&&STAKE.online?40:20):(STAKE&&STAKE.online?15:8);
-  if(STAKE&&STAKE.online){SAVE.onl++;if(win){SAVE.onw++;quest('online');SAVE.coins+=STAKE.prize;SAVE.tr+=30;}else SAVE.tr=Math.max(0,SAVE.tr-15);SAVE.best=Math.max(SAVE.best,SAVE.tr);}
+  if(STAKE&&STAKE.online){SAVE.onl++;if(win){SAVE.onw++;quest('online');SAVE.coins+=STAKE.prize;SAVE.tr+=entryTr(STAKE.entry);}else SAVE.tr=Math.max(0,SAVE.tr-entryTr(STAKE.entry)/2);SAVE.best=Math.max(SAVE.best,SAVE.tr);}
   else if(win){quest('cpu');SAVE.coins+=CPU_REWARD;}save();}
 const CPU_REWARD=15;
 function goHome(skipInter){RM.bye();RM.reset();const won=G.over==='r'&&!skipInter;if(!G.over&&REC.cur)REC.end('b','l');if(USE.cur()){USE.note();USE.left(0);}HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;G.snap=null;RVW.home(won);battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
