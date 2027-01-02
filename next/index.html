@@ -1495,7 +1495,7 @@ if(!SAVE.name||/^[A-Z][a-z]+(Wizard|Mage|Sage|Caster|Hood|Spell)\d+$/.test(SAVE.
 function friendArena(a){return Object.assign({},a,{entry:0,prize:0,friendly:1});}
 // the invite opens the app if it's installed (Android), otherwise the game in the browser
 function roomLink(code){if(PLAT==='web'&&/^http/.test(location.protocol))return location.origin+location.pathname+'?room='+code;return 'https://royolodev.github.io/tiny-elementals-play/join.html?room='+code;}
-function shareRoom(code){const text=`Play Tiny Elementals with me! Room code: ${code}`;
+function shareRoom(code){USE.i('link');const text=`Play Tiny Elementals with me! Room code: ${code}`;
   if(PLAT==='poki'&&window.PokiSDK&&PokiSDK.shareableURL){PokiSDK.shareableURL({room:code}).then(u=>shareRoom2(text,u)).catch(()=>shareRoom2(text,''));return;}shareRoom2(text,roomLink(code));}
 function shareRoom2(text,url){
   {const P=V4&&plug('Share');if(P){P.share({text:text+'\n'+url}).catch(()=>{});return;}}if(navigator.share){navigator.share({text,url}).catch(()=>{});return;}
@@ -1508,7 +1508,7 @@ async function startRoom(qr){if(!ONL.avail()){toast('Needs an internet connectio
   HOME.mm={t0:T+150,real:true,friend:true,botAt:Infinity,arena:A,name:'',code:null,qr};if(qr)QR.lib();const code=await ONL.createRoom(A);
   if(!HOME.mm||!HOME.mm.friend)return;if(!code){HOME.mm=null;toast('Could not create a room, try again');return;}HOME.mm.code=code;}
 async function joinRoomCode(code,done){if(!ONL.avail()){done('Needs an internet connection');return;}const r=await ONL.joinRoom(code);
-  if(r!==true){done(r==='nf'?'Room not found':'Could not connect, try again');return;}done(null);
+  if(r!==true){done(r==='nf'?'Room not found':'Could not connect, try again');return;}USE.i('joined');done(null);
   HOME.mm={t0:T,real:true,friend:true,botAt:Infinity,arena:friendArena(ONL.arena),name:'',code:code.toUpperCase(),joining:true};}
 function friendDlg(pre){if(document.getElementById('friendModal'))return;const wrap=document.createElement('div');wrap.id='friendModal';
   Object.assign(wrap.style,{position:'fixed',inset:'0',background:'rgba(20,6,40,.7)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:20});
@@ -1623,10 +1623,10 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
   // a friend's link opened the game
   linked(code){let L=[];try{L=JSON.parse(localStorage.getItem('te_lk')||'[]');}catch(e){}if(this.code===code||L.includes(code))return;try{localStorage.setItem('te_lk',JSON.stringify([code,...L].slice(0,50)));}catch(e){}this.lk=code;},
   async invite(f){if(NET.bad){NET.show();return;}if(HOME.mm)return;const A=friendArena(ARENAS[SAVE.arena]);const mm=HOME.mm={t0:T+150,real:true,friend:true,botAt:Infinity,arena:A,name:'',code:null,inv:f.n};
-    const code=await ONL.createRoom(A,()=>ONL.rpc('invite_friend',{who:f.u,arena_name:A.theme}));if(HOME.mm!==mm)return;if(!code){HOME.mm=null;toast('Could not invite, try again');this.load();return;}mm.code=code;this.pingAt=Date.now();},
+    const code=await ONL.createRoom(A,()=>ONL.rpc('invite_friend',{who:f.u,arena_name:A.theme}));if(HOME.mm!==mm)return;if(!code){HOME.mm=null;toast('Could not invite, try again');this.load();return;}mm.code=code;this.pingAt=Date.now();USE.i('friend');},
   async add(code,done){try{if(!AUTH.user)await ONL.auth();const r=await ONL.rpc('add_friend',{code});
       if(r.err){done({nf:'No player with this number',self:'This is your own number',already:'You are already friends',wait:'Too many tries, wait an hour',full:'Your friends list is full',full2:'Their friends list is full',off:'Not taking friend requests'}[r.err]||'Could not add, try again');return;}
-      done(null,r.n);this.load();}catch(e){done('Could not connect, try again');}},
+      USE.i('added');done(null,r.n);this.load();}catch(e){done('Could not connect, try again');}},
   // type a friend's number. pre: it came from a link or a scanned code
   addDlg(pre){const w=dlg('addModal','Add a friend',pre?'Tap ADD to become friends':'Type your friend\'s number',[{t:'ADD',c:'green',f:d=>go(d)},{t:'CLOSE',c:'gray'}]);if(!w)return;
     const inp=document.createElement('input'),er=document.createElement('div');inp.maxLength=11;inp.inputMode='numeric';inp.autocomplete='off';inp.placeholder='1234 5678';
@@ -1637,7 +1637,7 @@ const FRS={code:null,list:null,on:0,page:0,err:0,busy:0,at:0,pingAt:0,no:{},sent
       this.add(v,(e,n)=>{d.bs[0].disabled=false;d.bs[0].textContent='ADD';if(e){er.textContent=e;return;}d.close();HOME.panel=null;if(SCENE==='home'&&!HOME.mm)goTab(TABS.indexOf('friends'));toast(`${n} is now your friend!`);sfx('coins');});};},
   card(f){sfx('click');REC.look(f.u);HOME.panel={type:'opp',t0:T,f,p:{u:f.u,n:f.n,t:f.t,lv:f.lv,skin:f.skin,w:f.w},back:{type:'friends',t0:T-1e4}};},
   remove(f){dlg('playerModal','Remove '+f.n+'?','You can be friends again with a new request.',[{t:'KEEP',c:'gray'},{t:'REMOVE',c:'red',f:d=>{d.close();ONL.rpc('remove_friend',{who:f.u}).then(()=>{toast('Removed');HOME.panel=null;goTab(TABS.indexOf('friends'));this.load();},()=>toast('Could not remove, try again'));}}],1);},
-  share(){const text=`Be my friend in Tiny Elementals! My number: ${this.codeTxt()}`;shareRoom2(text,this.link());},
+  share(){USE.i('number');const text=`Be my friend in Tiny Elementals! My number: ${this.codeTxt()}`;shareRoom2(text,this.link());},
   open(b){const id=b.id;if(id==='quick'){if(NET.bad){NET.show();return;}startRoom(1);}else if(id==='add'){HOME.panel={type:'addfr',t0:T};if(!this.code)this.load();QR.lib();}},
 };
 setInterval(()=>FRS.tick(),1000);
@@ -1689,7 +1689,7 @@ function drawAddFr(P,w){const h=800,y=panelFrame('ADD FRIEND',w,h),cw=w-60,u=FRS
 function drawQrRoom(m){ctx.save();ctx.fillStyle='rgba(20,6,40,.8)';ctx.fillRect(OX-10,-OY-10,VW+20,H2+20);const P={btn:{},acts:[]},sv=HOME.panel;HOME.panel=P;try{const w=Math.min(600,VW-40),h=760,y=panelFrame('QUICK PLAY',w,h);m.box=P.btn;const q=P.box;if(q)P.btn.x={x:q.x+q.w/2-14,y:q.y-q.h/2+14,w:64,h:64};ctx.save();ctx.translate(W/2,y);QR.draw(roomLink(m.code),-h/2+84,330);
   ['Whoever scans this code','plays against you'].forEach((l,i)=>outlined(l,0,106+i*27,LF(20),'#fff','#1a0640',4));outlined('Room code',-150,196,LF(19),'#d8c8ff','#1a0640',4);outlined(m.code,20,204,LF(42),'#ffe066','#1a0640',7);const cb=m.cb=m.cb||{x:150,y:190};copyIcon(cb);btnBox('copy',W/2+150,y+190,70,66);
   outlined('Waiting for your friend'+'.'.repeat(1+Math.floor(T/500)%3),0,252,LF(18),'#d8c8ff','#1a0640',4);const by=h/2-64,bw=w/2-46;chunky({x:-w/4+8,y:by,w:bw,h:60},'SHARE',null,FG.green);btnBox('share',W/2-w/4+8,y+by,bw,64);{const sc=SCAN.ok();chunky({x:w/4-8,y:by,w:bw,h:60},sc?'SCAN':'CANCEL',null,sc?FG.blue:FG.red);btnBox(sc?'scan':'cancel',W/2+w/4-8,y+by,bw,64);}ctx.restore();}finally{HOME.panel=sv;}ctx.restore();}
-function qrRoomTap(m,x,y){const hit=id=>{const q=m.box&&m.box[id];return q&&Math.abs(x-q.x)<q.w/2&&Math.abs(y-q.y)<q.h/2;};if(hit('copy')){press(m.cb);copyText(m.code,'Room code copied');}else if(hit('share'))shareRoom(m.code);else if(hit('scan'))SCAN.go();else if(hit('cancel')||hit('x')){HOME.mm=null;ONL.cancel();toast('Room closed');}}
+function qrRoomTap(m,x,y){const hit=id=>{const q=m.box&&m.box[id];return q&&Math.abs(x-q.x)<q.w/2&&Math.abs(y-q.y)<q.h/2;};if(hit('copy')){press(m.cb);USE.i('code');copyText(m.code,'Room code copied');}else if(hit('share'))shareRoom(m.code);else if(hit('scan'))SCAN.go();else if(hit('cancel')||hit('x')){HOME.mm=null;ONL.cancel();toast('Room closed');}}
 // ---------- battle log and replays (hidden until TE.replay is on). Everything is kept on the phone: the last 20 matches, 30 days ----------
 const RPL_ON=PLAT!=='poki'&&!!TE.replay,RPL_MAX=20,RPL_DAYS=30,ICH={fire:'f',water:'w',earth:'e',flag:'F',air:'A'},ICN={f:'fire',w:'water',e:'earth',F:'flag',A:'air'};
 const REC={cur:null,ev:null,busy:0,
@@ -2867,7 +2867,7 @@ function pageTap(x,y){const k=TABS[curTab()];const q=pageXY(x,y);PAGE_MODE=1;
 function drawToast(){if(!HOME.toast)return;const u=(T-HOME.toast.t0)/1800;if(u>1){HOME.toast=null;return;}const a=Math.min(1,u*8,(1-u)*5);ctx.save();ctx.globalAlpha=a;ctx.font='22px "Lilita One",Arial';const tw=ctx.measureText(HOME.toast.t).width+48,y=H/2+30;ctx.fillStyle='rgba(40,12,70,.92)';ctx.strokeStyle='#d8b8ff';ctx.lineWidth=3;rrect(W/2-tw/2,y-26,tw,52,26);ctx.fill();ctx.stroke();outlined(HOME.toast.t,W/2,y+8,'22px "Lilita One",Arial','#fff','#1a0640',4);ctx.restore();}
 function giveCoins(v,x,y,paid){sfx('coins');if(!paid)SAVE.coins+=v;save();const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:x+(Math.random()-.5)*60,y0:y+(Math.random()-.5)*40,t0:T+i*55,v:v/n});}
 function press(b){HOME.press=b;HOME.pressT=T;}
-function homeTap(x,y){layoutHome();const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;if(PRZ.tap(x,y))return;if(HOME.mm){const m=HOME.mm;if(m.friend&&!m.found){if(m.qr&&m.code&&!ONL.joined){qrRoomTap(m,x,y);return;}if(m.code&&!m.joining&&!m.inv&&hit(MMB.copy)){press(MMB.copy);copyText(m.code,'Room code copied');return;}if(m.code&&!m.joining&&!m.inv&&hit(MMB.share)){shareRoom(m.code);return;}if(hit(m.inv?MMB.icancel:MMB.fcancel)){HOME.mm=null;ONL.cancel();toast(m.inv?'Invite cancelled':'Room closed');}return;}if(m.real&&!m.found&&hit(MMB.cancel)){HOME.mm=null;if(WAL.on()){SAVE.coins+=m.arena.entry;save();ONL.cancel().then(()=>WAL.refresh());}else{ONL.cancel();SAVE.coins+=m.arena.entry;save();}USE.x('stop');toast('Search cancelled');}return;}if(HOME.wheel){if(HOME.wheel.done&&T-HOME.wheel.done>700){const ab=HOME.spinAdB;HOME.wheel=null;if(ab&&Math.abs(x-ab.x)<ab.w/2&&Math.abs(y-ab.y)<ab.h/2)playAd('spin');}return;}if(HOME.qopen){questTap(x,y);return;}if(HOME.ad)return;if(HOME.panel){panelTap(x,y);return;}if(tabMoving())return;
+function homeTap(x,y){layoutHome();const hit=b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2;if(PRZ.tap(x,y))return;if(HOME.mm){const m=HOME.mm;if(m.friend&&!m.found){if(m.qr&&m.code&&!ONL.joined){qrRoomTap(m,x,y);return;}if(m.code&&!m.joining&&!m.inv&&hit(MMB.copy)){press(MMB.copy);USE.i('code');copyText(m.code,'Room code copied');return;}if(m.code&&!m.joining&&!m.inv&&hit(MMB.share)){shareRoom(m.code);return;}if(hit(m.inv?MMB.icancel:MMB.fcancel)){HOME.mm=null;ONL.cancel();toast(m.inv?'Invite cancelled':'Room closed');}return;}if(m.real&&!m.found&&hit(MMB.cancel)){HOME.mm=null;if(WAL.on()){SAVE.coins+=m.arena.entry;save();ONL.cancel().then(()=>WAL.refresh());}else{ONL.cancel();SAVE.coins+=m.arena.entry;save();}USE.x('stop');toast('Search cancelled');}return;}if(HOME.wheel){if(HOME.wheel.done&&T-HOME.wheel.done>700){const ab=HOME.spinAdB;HOME.wheel=null;if(ab&&Math.abs(x-ab.x)<ab.w/2&&Math.abs(y-ab.y)<ab.h/2)playAd('spin');}return;}if(HOME.qopen){questTap(x,y);return;}if(HOME.ad)return;if(HOME.panel){panelTap(x,y);return;}if(tabMoving())return;
   if(menuTap(x,y))return;if(WEEK.tap(x,y)||PUZ.homeTap(x,y))return;
   {const ny=homeY.nav();if(y>ny-24){goTab(Math.max(0,Math.min(NAV.length-1,Math.floor((x-OX)/(VW/NAV.length)))));return;}}
   if(hit(HB.coins)){goTab(0);return;}
@@ -2914,6 +2914,8 @@ const USE={p:'',at:0,DAYS:45,
   turns(){return REC.cur?REC.cur.e.length:0;},
   place(){if(SCENE==='home')return HOME.mm?'search':HOME.wheel?'wheel':HOME.panel&&HOME.panel.type?HOME.panel.type:TABS[curTab()];return RPL.on?RPL.rec&&RPL.rec.live?'watch':'replay':TUT.on?'tutorial':G.over?'end':'match';},
   x(k){const u=this.o();u.x[k]=(u.x[k]||0)+1;},
+  // inviting friends. Sent: link, code, friend (from the list), number (my friend number). Worked: joined (came into a room), added (became friends)
+  i(k){const u=this.o();u.i=u.i||{};u.i[k]=(u.i[k]||0)+1;save();},
   // matches: m = {mode: [started, finished, won, left, seconds]}, q = the last matches he left: [mode, moves, my soldiers, his soldiers, seconds, c = closed the game]
   begin(){if(this.cur())this.left(0);const u=this.o(),m=this.mode();(u.m[m]=u.m[m]||[0,0,0,0,0])[0]++;this.day()[2]++;u.c=[m,0,14,14,0];this.t0=Date.now();},
   cur(){return this.o().c||null;},
@@ -2924,6 +2926,10 @@ const USE={p:'',at:0,DAYS:45,
   tick(){if(!this.on||document.hidden)return;const d=this.day();d[1]+=2;const p=this.place();if(p==='match'){this.note();if(this.turns()!==this.tn){this.tn=this.turns();this.z(p);}}if(p===this.p)return;this.p=p;const u=this.o();u.v[p]=(u.v[p]||0)+1;this.z(p);save();},
   z(p){this.o().z=[p||this.place(),Math.round(Date.now()/1000)];}, // the last place he was seen in
   hide(){if(!this.on)return;this.note();this.z();save();if(AUTH.user&&AUTH.sb){clearTimeout(AUTH.tm);AUTH.push();}}};
+// where a new player came from: Google Play keeps the end of the store link he used (utm_source=tiktok...). Read once, only names, never a person
+const FROM={clean(r){const q=new URLSearchParams(String(r||'')),c=k=>(q.get(k)||'').toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,24);const s=c('utm_source')||(q.get('gclid')?'google-ads':'');return s?[s,c('utm_campaign')]:['?',''];},
+  async read(){if(SAVE.src||SAVE.gone)return;const P=plug('Source');if(!P)return;try{const r=await P.get();if(SAVE.src||SAVE.gone)return;SAVE.src=this.clean(r&&r.ref);save();}catch(e){}}};
+setTimeout(()=>FROM.read(),4000);
 (function go(){LOAD.started&&!SAVE.gone?USE.boot():setTimeout(go,500);})();setInterval(()=>USE.tick(),2000);document.addEventListener('visibilitychange',()=>{if(document.hidden)USE.hide();else if(USE.on){USE.p='';}});
 // ---- first game: name, then one short guided match against the trainer
 const TUT={on:0,i:0,say:0,t0:0,bad:0,
@@ -3042,7 +3048,7 @@ function settleMatch(win){if(win&&G.hit&&myAlive()>=12)achBump('clean12');if(STA
 const CPU_REWARD=15;
 function goHome(skipInter){RM.bye();RM.reset();const won=G.over==='r'&&!skipInter;if(!G.over&&REC.cur)REC.end('b','l');if(USE.cur()){USE.note();USE.left(0);}HOME.tab=TAB_BATTLE;HOME.tabT0=-1e9;if(ONL.on){ONL.resign();ONL.reset();}else if(ONL.m)ONL.cancel();if(!G.over)pokiEv('gameplayStop');if(G.over&&!skipInter){SAVE.gsa=(SAVE.gsa||0)+1;const now=clk();if(adsOn()&&!SAVE.noads&&SAVE.gsa>=3&&now-(SAVE.lastInter||0)>4*60e3&&now-(SAVE.lastAd||0)>4*60e3){SAVE.gsa=0;SAVE.lastInter=now;setTimeout(()=>playAd('inter'),350);}save();}SCENE='home';if(NET.bad)NET.show();else NET.check();G.over=null;G.snap=null;RVW.home(won);battle.idle=true;const v=G.paid||0;HOME.shown=SAVE.coins-v;if(v){const n=Math.min(14,4+Math.round(v/50));for(let i=0;i<n;i++)HOME.coinFx.push({x0:W/2+(Math.random()-.5)*80,y0:HB.play.y+(Math.random()-.5)*40,t0:T+300+i*55,v:v/n});}G.paid=0;}
 HOME.shown=SAVE.coins;
-window.__home={RMD,ADM,PRZ,EMR,EMB:()=>emPanelBox(),gamesN:()=>gamesN(),USE,WEEK,PUZ,scr:(x,y)=>[(x-OX)/VW,(y+OY)/H2],sq:(r,c)=>[BX+c*CELL+CELL/2,BY+r*CH+CH/2],GAIN,giveCoins:(...a)=>giveCoins(...a),AWAY,WIRE,EYES,CAST,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,goHome2:()=>goHome(true),get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
+window.__home={FROM,RMD,ADM,PRZ,EMR,EMB:()=>emPanelBox(),gamesN:()=>gamesN(),USE,WEEK,PUZ,scr:(x,y)=>[(x-OX)/VW,(y+OY)/H2],sq:(r,c)=>[BX+c*CELL+CELL/2,BY+r*CH+CH/2],GAIN,giveCoins:(...a)=>giveCoins(...a),AWAY,WIRE,EYES,CAST,LIVE,BOTS,cpuTiePick:it=>{G.W={team:'b',item:it};G.L={team:'r',item:it};return cpuTiePick();},insets:()=>[IT,IB],FRS,QR,SCAN,REC,RPL,RM,SHW,RVW,UPD,TUT,NET,adsOn,playAd,goTab,ADM,HB,SAVE,HOME,AUTH,ONL,WAL,ARENAS,friendArena,friendDlg,startRoom,joinRoomCode,startMatch:(...a)=>startMatch(...a),beginPlay:x=>beginPlay(x),AU,sfx:k=>sfx(k),doMove:(p,r,c)=>doMove(p,r,c),isDanger:(p,r,c)=>isDanger(p,r,c),get battle(){return battle},myStats:()=>myStats(),endTurn:()=>endTurn(),legal:p=>legal(p),get pieces(){return pieces},spinWheel,goHome2:()=>goHome(true),get SCENE(){return SCENE},get G(){return G},tl:()=>({L:turnLeft(),last:G.last,turn:G.turn,b:G.busy,a:G.anim,ph:G.phase})};
 
 // RoyoloDev intro v2 — elegant: a spark of light writes the name, then becomes a golden ring in the first "o"
 let _IC=null;
